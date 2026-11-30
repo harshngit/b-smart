@@ -1,0 +1,231 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
+import { useNavigate } from 'react-router-dom';
+import EmojiPicker from 'emoji-picker-react';
+import { Phone, Video, Minus, X, Maximize2, Smile, Image as ImageIcon, Send } from 'lucide-react';
+import * as chatService from '../../services/chatService';
+import { emitSendMessage, emitTyping, emitStopTyping, emitMessageReactionUpdate, joinRoom, leaveRoom } from '../../socket/chatSocket';
+import { closePopup, toggleMinimizePopup, setPopupMessages, appendPopupMessage, updatePopupMessage, setPopupLoading } from '../../store/chatPopupsSlice';
+import { callOverlayRef } from '../../utils/callRefs';
+import PopupMessageBubble from './PopupMessageBubble';
+import VoiceRecorder from '../VoiceRecorder';
+
+const otherParticipant = (conversation, currentUserId) => {
+  if (conversation?.isGroup) return null;
+  return (conversation?.participants || []).find((p) => String(p?._id) !== String(currentUserId)) || conversation?.participants?.[0];
+};
+
+const ChatPopupWindow = ({ popup }) => {
+  const dispatch = useDispatch();
+  const navigate = useNavigate();
+  const fileInputRef = useRef(null);
+  const bottomRef = useRef(null);
+  const typingTimeoutRef = useRef(null);
+  const [input, setInput] = useState('');
+  const [showEmoji, setShowEmoji] = useState(false);
+  const [isRecording, setIsRecording] = useState(false);
+  const [sending, setSending] = useState(false);
+
+  const currentUserId = useSelector((s) => s.auth?.userObject?._id || s.auth?.userObject?.id);
+  const { conversationId, conversation, messages, isLoadingMessages, typingUserIds, minimized } = popup;
+  const peer = conversation?.isGroup ? null : otherParticipant(conversation, currentUserId);
+  const title = conversation?.isGroup ? (conversation.groupName || 'Group') : (peer?.username || peer?.full_name || 'User');
+  const avatarUrl = conversation?.isGroup ? conversation?.groupAvatar : (peer?.avatar_url || peer?.avatar);
+  const isTyping = typingUserIds?.length > 0;
+
+  useEffect(() => {
+    joinRoom(conversationId);
+    dispatch(setPopupLoading({ conversationId, isLoading: true }));
+    chatService.getMessages(conversationId, 1, 20)
+      .then((data) => {
+        const list = Array.isArray(data?.messages) ? data.messages : (Array.isArray(data) ? data : []);
+        dispatch(setPopupMessages({ conversationId, messages: list, page: 1, hasMore: list.length >= 20 }));
+      })
+      .catch(() => {})
+      .finally(() => dispatch(setPopupLoading({ conversationId, isLoading: false })));
+
+    return () => leaveRoom(conversationId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [conversationId]);
+
+  useEffect(() => {
+    if (!minimized) bottomRef.current?.scrollIntoView({ block: 'end' });
+  }, [messages.length, minimized]);
+
+  const handleSend = async (text) => {
+    const trimmed = (text ?? input).trim();
+    if (!trimmed || sending) return;
+    setSending(true);
+    setInput('');
+    try {
+      const sent = await chatService.sendMessage(conversationId, { text: trimmed });
+      const message = sent?.message || sent;
+      dispatch(appendPopupMessage({ conversationId, message }));
+      emitSendMessage({ conversationId, message });
+      emitStopTyping(conversationId, currentUserId);
+    } catch {
+      setInput(trimmed);
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const handleInputChange = (e) => {
+    setInput(e.target.value);
+    emitTyping(conversationId, currentUserId);
+    if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+    typingTimeoutRef.current = setTimeout(() => emitStopTyping(conversationId, currentUserId), 2000);
+  };
+
+  const handleAttachImage = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const uploaded = await chatService.uploadChatMedia(conversationId, file);
+      const message = uploaded?.message || uploaded;
+      dispatch(appendPopupMessage({ conversationId, message }));
+      emitSendMessage({ conversationId, message });
+    } catch { /* non-fatal, mirrors main ChatPage's silent-fail-and-retry UX */ }
+  };
+
+  const handleSendVoice = async (audioBlob, duration) => {
+    try {
+      const uploaded = await chatService.uploadVoiceMessage(conversationId, audioBlob, duration);
+      const message = uploaded?.message || uploaded;
+      dispatch(appendPopupMessage({ conversationId, message }));
+      emitSendMessage({ conversationId, message });
+    } catch { /* non-fatal */ }
+    setIsRecording(false);
+  };
+
+  const handleReact = async (message, emoji) => {
+    try {
+      await chatService.addMessageReaction(message._id, emoji);
+      const reactions = [...(message.reactions || []).filter((r) => String(r.userId || r.user?._id || r.user) !== String(currentUserId)), { userId: currentUserId, emoji }];
+      dispatch(updatePopupMessage({ conversationId, messageId: message._id, changes: { reactions } }));
+      emitMessageReactionUpdate(conversationId, message._id, 'add', emoji, reactions, currentUserId);
+    } catch { /* non-fatal */ }
+  };
+
+  const handleRemoveReaction = async (message) => {
+    try {
+      await chatService.removeMessageReaction(message._id);
+      const reactions = (message.reactions || []).filter((r) => String(r.userId || r.user?._id || r.user) !== String(currentUserId));
+      dispatch(updatePopupMessage({ conversationId, messageId: message._id, changes: { reactions } }));
+      emitMessageReactionUpdate(conversationId, message._id, 'remove', null, reactions, currentUserId);
+    } catch { /* non-fatal */ }
+  };
+
+  const handleExpand = () => {
+    dispatch(closePopup(conversationId));
+    navigate(`/messages/${conversationId}`);
+  };
+
+  const startCall = (callType) => {
+    if (!peer?._id) return;
+    callOverlayRef.current?.startCall(peer._id, { id: peer._id, name: title, avatar: avatarUrl }, callType);
+  };
+
+  return (
+    <div
+      className="w-[320px] bg-white dark:bg-[#121212] rounded-t-2xl shadow-2xl border border-gray-200 dark:border-white/10 flex flex-col overflow-hidden animate-in slide-in-from-bottom-4 fade-in duration-300 ease-out transition-[height] motion-safe:duration-200"
+      style={{ height: minimized ? 'auto' : 420 }}
+    >
+      {/* Header */}
+      <button
+        type="button"
+        onClick={() => dispatch(toggleMinimizePopup(conversationId))}
+        className="flex items-center gap-2 px-3 py-2.5 bg-gray-50 dark:bg-[#1a1a1a] border-b border-gray-100 dark:border-white/10 text-left"
+      >
+        <div className="w-8 h-8 rounded-full bg-gray-200 dark:bg-gray-700 overflow-hidden flex items-center justify-center text-[11px] font-bold text-gray-500 shrink-0">
+          {avatarUrl ? <img src={avatarUrl} alt={title} className="w-full h-full object-cover" /> : title[0]?.toUpperCase()}
+        </div>
+        <span className="flex-1 min-w-0 truncate text-sm font-semibold text-gray-900 dark:text-white">{title}</span>
+        <div className="flex items-center gap-0.5 shrink-0" onClick={(e) => e.stopPropagation()}>
+          {!conversation?.isGroup && (
+            <>
+              <button type="button" onClick={() => startCall('voice')} className="p-1.5 rounded-full hover:bg-gray-200 dark:hover:bg-white/10 text-gray-600 dark:text-gray-300" title="Voice call">
+                <Phone size={15} />
+              </button>
+              <button type="button" onClick={() => startCall('video')} className="p-1.5 rounded-full hover:bg-gray-200 dark:hover:bg-white/10 text-gray-600 dark:text-gray-300" title="Video call">
+                <Video size={15} />
+              </button>
+            </>
+          )}
+          <button type="button" onClick={handleExpand} className="p-1.5 rounded-full hover:bg-gray-200 dark:hover:bg-white/10 text-gray-600 dark:text-gray-300" title="Open full chat">
+            <Maximize2 size={14} />
+          </button>
+          <button type="button" onClick={() => dispatch(toggleMinimizePopup(conversationId))} className="p-1.5 rounded-full hover:bg-gray-200 dark:hover:bg-white/10 text-gray-600 dark:text-gray-300" title="Minimize">
+            <Minus size={15} />
+          </button>
+          <button type="button" onClick={() => dispatch(closePopup(conversationId))} className="p-1.5 rounded-full hover:bg-gray-200 dark:hover:bg-white/10 text-gray-600 dark:text-gray-300" title="Close">
+            <X size={15} />
+          </button>
+        </div>
+      </button>
+
+      {!minimized && (
+        <>
+          <div className="flex-1 overflow-y-auto px-3 py-3">
+            {isLoadingMessages && messages.length === 0 ? (
+              <p className="text-center text-xs text-gray-400 mt-8">Loading…</p>
+            ) : (
+              messages.map((message) => (
+                <PopupMessageBubble
+                  key={message._id}
+                  message={message}
+                  isMine={String(message?.sender?._id || message?.sender) === String(currentUserId)}
+                  currentUserId={currentUserId}
+                  onReact={handleReact}
+                  onRemoveReaction={handleRemoveReaction}
+                />
+              ))
+            )}
+            {isTyping && <p className="text-xs text-gray-400 italic">typing…</p>}
+            <div ref={bottomRef} />
+          </div>
+
+          <div className="border-t border-gray-100 dark:border-white/10 p-2 relative">
+            {showEmoji && (
+              <div className="absolute bottom-full right-0 mb-1 z-30">
+                <EmojiPicker onEmojiClick={(e) => setInput((v) => v + e.emoji)} width={280} height={320} />
+              </div>
+            )}
+            {isRecording ? (
+              <VoiceRecorder onSend={handleSendVoice} onCancel={() => setIsRecording(false)} onStateChange={() => {}} />
+            ) : (
+              <div className="flex items-center gap-1">
+                <input type="file" accept="image/*,video/*" ref={fileInputRef} className="hidden" onChange={handleAttachImage} />
+                <button type="button" onClick={() => fileInputRef.current?.click()} className="p-2 rounded-full text-gray-500 hover:bg-gray-100 dark:hover:bg-white/5 shrink-0">
+                  <ImageIcon size={18} />
+                </button>
+                <button type="button" onClick={() => setShowEmoji((v) => !v)} className="p-2 rounded-full text-gray-500 hover:bg-gray-100 dark:hover:bg-white/5 shrink-0">
+                  <Smile size={18} />
+                </button>
+                <input
+                  value={input}
+                  onChange={handleInputChange}
+                  onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend(); } }}
+                  placeholder="Message…"
+                  className="flex-1 min-w-0 bg-gray-100 dark:bg-[#1e1e1e] rounded-full px-3 py-1.5 text-sm outline-none text-gray-900 dark:text-white"
+                />
+                {input.trim() ? (
+                  <button type="button" onClick={() => handleSend()} disabled={sending} className="p-2 rounded-full text-[#fa3f5e] shrink-0 disabled:opacity-50">
+                    <Send size={18} />
+                  </button>
+                ) : (
+                  <button type="button" onClick={() => setIsRecording(true)} className="p-2 rounded-full text-gray-500 hover:bg-gray-100 dark:hover:bg-white/5 shrink-0">
+                    🎤
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+};
+
+export default ChatPopupWindow;

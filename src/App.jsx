@@ -76,6 +76,7 @@ import NotificationSettings from './pages/settingpages/NotificationSettings';
 import SavedPosts from './pages/settingpages/SavedPosts';
 import AuthCallback from './pages/AuthCallback';
 import PublicPolicyPage from './pages/PublicPolicyPage';
+import FloatingChatManager from './components/chat-popups/FloatingChatManager';
 import AboutPage from './pages/AboutPage';
 import FaqPage from './pages/FaqPage';
 import ContactPage from './pages/ContactPage';
@@ -161,6 +162,7 @@ function App() {
         <>
           <CallOverlay ref={callOverlayRef} currentUserId={currentUserId} token={token} />
           <GroupCallOverlay ref={groupCallOverlayRef} currentUserId={currentUserId} token={token} />
+          <FloatingChatManager currentUserId={currentUserId} token={token} />
         </>
       ) : null}
       <Routes>

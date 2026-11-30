@@ -3,6 +3,7 @@ import authReducer from './authSlice';
 import themeReducer from './themeSlice';
 import walletReducer from './walletSlice';
 import chatReducer from './chatSlice';
+import chatPopupsReducer from './chatPopupsSlice';
 import storyReducer from './storySlice';
 import cartReducer from './cartSlice';
 import productsReducer from './productsSlice';
@@ -20,6 +21,7 @@ export const store = configureStore({
     theme: themeReducer,
     wallet: walletReducer,
     chat: chatReducer,
+    chatPopups: chatPopupsReducer,
     story: storyReducer,
     cart: cartReducer,
     products: productsReducer,

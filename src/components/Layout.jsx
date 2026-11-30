@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Outlet, useLocation, Link } from 'react-router-dom';
+import { Outlet, useLocation } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import BottomNav from './BottomNav';
 import TopBar from './TopBar';
@@ -10,6 +10,7 @@ import CoinRewardModal from './CoinRewardModal';
 import api from '../lib/api';
 import { fetchMe, setUser, clearDailyReward } from '../store/authSlice';
 import { setWalletBalance } from '../store/walletSlice';
+import { toggleMessagesPanel } from '../store/chatPopupsSlice';
 
 
 const Layout = () => {
@@ -385,10 +386,14 @@ const Layout = () => {
       )}
 
       {/* Floating Messages shortcut for Desktop — real recent conversations
-          from the chat slice (kept live app-wide by Sidebar's socket sync). */}
+          from the chat slice (kept live app-wide by Sidebar's socket sync).
+          Clicking it opens the Messages panel (full conversation list) —
+          picking a person FROM that panel is what opens their chat as a
+          floating popup (Instagram-style), handled by FloatingChatManager. */}
       {!isExcludedPage && recentConversations.length > 0 && (
-        <Link
-          to="/messages"
+        <button
+          type="button"
+          onClick={() => dispatch(toggleMessagesPanel())}
           className="hidden md:flex fixed bottom-8 right-8 z-50 bg-white dark:bg-[#262626] rounded-full shadow-lg py-2 pl-2 pr-4 items-center gap-2 border border-gray-100 dark:border-gray-800 animate-fade-in hover:scale-105 transition-transform cursor-pointer"
         >
           <div className="flex -space-x-2">
@@ -411,7 +416,7 @@ const Layout = () => {
               {chatUnreadCount > 99 ? '99+' : chatUnreadCount}
             </span>
           )}
-        </Link>
+        </button>
       )}
 
 
