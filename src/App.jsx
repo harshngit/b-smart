@@ -76,6 +76,11 @@ import NotificationSettings from './pages/settingpages/NotificationSettings';
 import SavedPosts from './pages/settingpages/SavedPosts';
 import AuthCallback from './pages/AuthCallback';
 import PublicPolicyPage from './pages/PublicPolicyPage';
+import AboutPage from './pages/AboutPage';
+import FaqPage from './pages/FaqPage';
+import ContactPage from './pages/ContactPage';
+import BlogPage from './pages/BlogPage';
+import BlogPostPage from './pages/BlogPostPage';
 import Notifications from './pages/Notifications';
 import VendorNotifications from './pages/vendor-pages/VendorNotifications';
 import ProtectedRoute from './components/ProtectedRoute';
@@ -167,6 +172,11 @@ function App() {
           <Route path="/forgot-password"    element={<ForgotPassword />} />
           <Route path="/verify-otp"         element={<VerifyOtp />} />
           <Route path="/legal/:type"        element={<PublicPolicyPage />} />
+          <Route path="/about"              element={<AboutPage />} />
+          <Route path="/faq"                element={<FaqPage />} />
+          <Route path="/contact"            element={<ContactPage />} />
+          <Route path="/blog"               element={<BlogPage />} />
+          <Route path="/blog/:slug"         element={<BlogPostPage />} />
 
           {/* Layout itself is guest-accessible so Home / Reels / Promote can render
               without login. Every other child route stays behind ProtectedRoute
