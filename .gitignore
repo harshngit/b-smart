@@ -27,5 +27,8 @@ dist-ssr
 .env
 .env.*
 
+# Local MCP server config — may contain personal API tokens
+.mcp.json
+
 # Cache
 .npm-cache/

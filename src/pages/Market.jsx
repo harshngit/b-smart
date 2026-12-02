@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
-import { CheckCircle2, Heart, Star, BadgeCheck, ShoppingCart, Package, UserRound, Search, SlidersHorizontal, X, Sparkles, ArrowRight, LayoutGrid, List, ChevronLeft, ChevronRight, Briefcase, Check, Clock, Video, MapPin, Store } from 'lucide-react';
+import { CheckCircle2, Heart, Star, BadgeCheck, ShoppingCart, Package, UserRound, Search, SlidersHorizontal, X, Sparkles, ArrowRight, LayoutGrid, List, ChevronLeft, ChevronRight, ChevronDown, Briefcase, Check, Clock, Video, MapPin, Store } from 'lucide-react';
 import { addItem } from '../store/cartSlice';
 import ServiceIcon from '../myStore/components/ServiceIcon';
 import { servicePrice } from '../myStore/data/serviceFields';
@@ -13,8 +13,15 @@ import MarketplaceBanner from '../components/MarketplaceBanner';
 import { Dropdown } from '../components/productForm/ProductFormFields';
 import influencerProductService from '../services/influencerProductService';
 import influencerServiceService from '../services/influencerServiceService';
+import api from '../lib/api';
 
 const FILTERS = ['All', 'Products', 'Services'];
+
+// Real tile backdrop colors pulled directly from the Figma "Marketplace
+// Home" file — Fashion and Beauty have their own, every other category
+// shares the same default tint there too (not a shortcut we're taking).
+const CATEGORY_TILE_COLOR = { Fashion: '#FBE1B0', Beauty: '#FAE5C7' };
+const DEFAULT_TILE_COLOR = '#99E6EF';
 
 const MarketCardSkeleton = () => (
   <div className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm dark:border-gray-800 dark:bg-gray-900">
@@ -328,6 +335,7 @@ const PersonCard = ({ user, productCount, serviceCount }) => {
   const name = user.name || user.full_name || user.username || 'Store owner';
   const avatar = user.profile_picture || user.avatar || user.avatar_url;
   const profilePath = user._id || user.id ? getProfilePath(user) : '/profile';
+  const hasCounts = typeof productCount === 'number' && typeof serviceCount === 'number';
   return (
     <div className="group bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 shadow-sm hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200 overflow-hidden">
       <Link to={profilePath} className="block">
@@ -345,7 +353,9 @@ const PersonCard = ({ user, productCount, serviceCount }) => {
           <Link to={profilePath} className="min-w-0"><h3 className="font-bold text-gray-900 dark:text-white text-sm truncate hover:text-[#fa3f5e] transition-colors" title={name}>{name}</h3></Link>
           {user.is_verified && <BadgeCheck size={13} className="text-[#fa3f5e] shrink-0" />}
         </div>
-        <p className="text-xs text-gray-400 dark:text-gray-500 mb-3">{productCount} {productCount === 1 ? 'product' : 'products'} · {serviceCount} {serviceCount === 1 ? 'service' : 'services'}</p>
+        {hasCounts && (
+          <p className="text-xs text-gray-400 dark:text-gray-500 mb-3">{productCount} {productCount === 1 ? 'product' : 'products'} · {serviceCount} {serviceCount === 1 ? 'service' : 'services'}</p>
+        )}
         <Link to={profilePath} className="block text-center py-2 rounded-lg text-xs font-bold bg-gradient-to-r from-insta-purple via-insta-pink to-insta-orange text-white hover:opacity-90 transition-opacity">View Profile</Link>
       </div>
     </div>
@@ -376,6 +386,7 @@ const Market = () => {
   const user = useSelector((state) => state.auth.userObject);
   const cartItems = useSelector((state) => state.cart.items);
   const [wishlistPopup, setWishlistPopup] = useState('');
+  const [suggestedCreators, setSuggestedCreators] = useState([]);
 
   useEffect(() => {
     let alive = true;
@@ -400,6 +411,23 @@ const Market = () => {
     const timeout = window.setTimeout(() => setWishlistPopup(''), 1800);
     return () => window.clearTimeout(timeout);
   }, [wishlistPopup]);
+
+  // "Meet Our Creators" — same suggested-accounts source the Home feed and
+  // Profile page already use; no dedicated public "list all creators"
+  // endpoint exists, so this reuses real data rather than inventing one.
+  useEffect(() => {
+    let alive = true;
+    api.get('/suggestions/users')
+      .then(({ data }) => {
+        if (!alive) return;
+        const list = Array.isArray(data) ? data : (data?.data || data?.users || []);
+        const selfId = user?.id || user?._id;
+        setSuggestedCreators(list.filter((u) => String(u._id || u.id) !== String(selfId)).slice(0, 6));
+      })
+      .catch(() => { if (alive) setSuggestedCreators([]); });
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -426,6 +454,46 @@ const Market = () => {
   const listedProducts = allProducts.filter((item) => (item.status || (item.rating > 0 ? 'Active' : 'Draft')) === 'Active');
   const listedServices = allServices.filter((item) => item.status === 'Published' && item.visible);
   const categories = ['All categories', ...new Set([...listedProducts, ...listedServices].map((item) => item.category).filter(Boolean))];
+
+  // Real per-category counts — drives the "Explore By Category" tiles below
+  // instead of the fabricated sub-category numbers the Figma file had. The
+  // representative photo is a real listing's image where no dedicated
+  // category photo exists (src/data/marketplaceBannerImages.js only has one
+  // for Fashion/Tech) — never a stock placeholder.
+  const categoryCounts = categories
+    .filter((name) => name !== 'All categories')
+    .map((name) => {
+      const matchingProducts = listedProducts.filter((p) => p.category === name);
+      const matchingServices = listedServices.filter((s) => s.category === name);
+      const representativeImage = CATEGORY_IMAGE[name]
+        || matchingProducts.find((p) => p.images?.[0])?.images?.[0]
+        || matchingServices.find((s) => s.images?.[0])?.images?.[0]
+        || null;
+      return {
+        name,
+        count: matchingProducts.length + matchingServices.length,
+        image: representativeImage,
+      };
+    })
+    .sort((a, b) => b.count - a.count);
+
+  // "Popular Services" — one real representative service per distinct
+  // service category actually listed (not a fixed fake "6 categories, ₹599
+  // each" list).
+  const popularServiceCategories = [...new Set(listedServices.map((s) => s.category).filter(Boolean))]
+    .map((name) => listedServices.find((s) => s.category === name))
+    .filter(Boolean)
+    .slice(0, 6);
+
+  // "Newly Arrived" — real most-recently-created listings, mixed products
+  // and services, newest first.
+  const newlyArrived = [
+    ...listedProducts.map((item) => ({ type: 'product', data: item })),
+    ...listedServices.map((item) => ({ type: 'service', data: item })),
+  ]
+    .filter((entry) => entry.data.createdAt)
+    .sort((a, b) => new Date(b.data.createdAt) - new Date(a.data.createdAt))
+    .slice(0, 8);
   const min = minPrice === '' ? null : Number(minPrice);
   const max = maxPrice === '' ? null : Number(maxPrice);
   const matchesCategory = (item) => categoryFilter === 'All categories' || item.category === categoryFilter;
@@ -599,6 +667,100 @@ const Market = () => {
         </div>
       </section>
 
+      {/* Explore By Category — matches the Figma tile layout exactly (colored
+          photo backdrop + pill button with chevron); counts are real,
+          Figma's fake sub-category breakdown is left out. */}
+      {categoryCounts.length > 0 && (
+        <section className="mb-10">
+          <h2 className="text-lg font-bold text-gray-900 dark:text-white mb-3">Explore By Category</h2>
+          <div className="flex gap-3 overflow-x-auto pb-8 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+            {categoryCounts.map(({ name, image }) => {
+              const style = CATEGORY_STYLE[name] || { icon: Package, text: 'text-[#fa3f5e]' };
+              const CatIcon = style.icon;
+              const tileColor = CATEGORY_TILE_COLOR[name] || DEFAULT_TILE_COLOR;
+              const active = categoryFilter === name;
+              return (
+                <button
+                  key={name}
+                  type="button"
+                  onClick={() => applyCategoryFilter(active ? 'All categories' : name)}
+                  className={`group relative w-[180px] shrink-0 rounded-[20px] border p-2.5 pb-[17px] text-left transition-all duration-150 ${
+                    active ? 'border-[#fa3f5e]/60' : 'border-gray-100 dark:border-white/10 hover:-translate-y-0.5'
+                  }`}
+                >
+                  <div className="flex h-[150px] items-center justify-center overflow-hidden rounded-[13px]" style={{ backgroundColor: tileColor }}>
+                    {image
+                      ? <img src={image} alt="" aria-hidden="true" className="h-full w-full object-contain p-3" />
+                      : <CatIcon size={40} className="text-gray-700/70" />}
+                  </div>
+                  <div className={`absolute left-1/2 -bottom-[22px] flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2.5 shadow-md transition-colors ${
+                    active ? 'bg-[#fa3f5e]' : 'bg-white dark:bg-gray-900 group-hover:bg-[#fa3f5e]'
+                  }`}>
+                    <span className={`text-sm font-bold ${active ? 'text-white' : 'text-[#fa3f5e] group-hover:text-white'}`}>{name}</span>
+                    <ChevronDown size={14} className={active ? 'text-white' : 'text-[#fa3f5e] group-hover:text-white'} />
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* Popular Services — one real representative listing per service
+          category actually on the platform, with its real price. */}
+      {popularServiceCategories.length > 0 && (
+        <section className="mb-10">
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="text-lg font-bold text-gray-900 dark:text-white">Popular Services</h2>
+            <button type="button" onClick={() => applyActiveFilter('Services')} className="text-xs font-bold text-[#fa3f5e] hover:opacity-80">Show All</button>
+          </div>
+          <div className="flex gap-4 overflow-x-auto pb-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+            {popularServiceCategories.map((service) => (
+              <div key={service.id} className="w-60 shrink-0">
+                <ServiceCard service={service} isFavorite={isSaved('service', service.id)} onToggleFavorite={() => toggle('service', service.id)} />
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Meet Our Creators — real suggested accounts (same source the Home
+          feed and Profile page already use); no per-creator listing counts
+          here since that would need an extra API call per card. */}
+      {suggestedCreators.length > 0 && (
+        <section className="mb-10">
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="text-lg font-bold text-gray-900 dark:text-white">Meet Our Creators</h2>
+            <Link to="/suggestions" className="text-xs font-bold text-[#fa3f5e] hover:opacity-80">Show All</Link>
+          </div>
+          <div className="flex gap-4 overflow-x-auto pb-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+            {suggestedCreators.map((creator) => (
+              <div key={creator._id || creator.id} className="w-48 shrink-0">
+                <PersonCard user={creator} />
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Newly Arrived — real most-recently-created products & services. */}
+      {newlyArrived.length > 0 && (
+        <section className="mb-10">
+          <h2 className="text-lg font-bold text-gray-900 dark:text-white mb-3">Newly Arrived</h2>
+          <div className="flex gap-4 overflow-x-auto pb-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+            {newlyArrived.map((entry) => (
+              <div key={`${entry.type}-${entry.data.id}`} className="w-60 shrink-0">
+                {entry.type === 'product' ? (
+                  <ProductCard product={entry.data} isFavorite={isSaved('product', entry.data.id)} onToggleFavorite={() => toggleProductWishlist(entry.data)} onFlyToCart={animateProductToCart} cartQuantity={cartItems.find((cartItem) => String(cartItem.productId || cartItem.id) === String(entry.data.id))?.qty || 0} />
+                ) : (
+                  <ServiceCard service={entry.data} isFavorite={isSaved('service', entry.data.id)} onToggleFavorite={() => toggle('service', entry.data.id)} />
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
       {/* Filter toolbar */}
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-1 rounded-full bg-gray-50 dark:bg-gray-900 p-1">
@@ -674,35 +836,6 @@ const Market = () => {
         </div>
       )}
 
-      {/* Explore categories — product categories only, not shown on the Services tab */}
-      {activeFilter !== 'Services' && (
-        <div className="mb-6">
-          <h2 className="text-sm font-bold text-gray-900 dark:text-white mb-3">Explore Categories</h2>
-          <div className="flex flex-wrap gap-2.5">
-            {Object.entries(CATEGORY_STYLE).map(([name, { icon: CatIcon, text, bg }]) => {
-              const active = categoryFilter === name;
-              const image = CATEGORY_IMAGE[name];
-              return (
-                <button
-                  key={name}
-                  type="button"
-                  onClick={() => applyCategoryFilter(active ? 'All categories' : name)}
-                  className={`flex items-center gap-2.5 rounded-2xl border px-3.5 py-2 transition-all duration-150 ${
-                    active
-                      ? 'border-[#fa3f5e] bg-pink-50 dark:bg-pink-900/10 shadow-sm'
-                      : 'border-gray-100 dark:border-gray-800 hover:border-gray-200 dark:hover:border-gray-700 hover:-translate-y-0.5'
-                  }`}
-                >
-                  {image
-                    ? <img src={image} alt="" aria-hidden="true" className="w-11 h-11 rounded-xl object-cover shrink-0" />
-                    : <span className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${bg}`}><CatIcon size={18} className={text} /></span>}
-                  <span className={`text-sm font-semibold ${active ? 'text-[#fa3f5e]' : 'text-gray-700 dark:text-gray-300'}`}>{name}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
 
       <div className="flex items-center justify-between mb-4">
         <p className="text-xs text-gray-400 dark:text-gray-500">
