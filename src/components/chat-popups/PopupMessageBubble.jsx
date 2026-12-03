@@ -22,7 +22,7 @@ const PopupMessageBubble = ({ message, isMine, currentUserId, onReact, onRemoveR
 
   return (
     <div className={`mb-2.5 flex group ${isMine ? 'justify-end' : 'justify-start'}`}>
-      <div className={`relative max-w-[78%] flex flex-col ${isMine ? 'items-end' : 'items-start'}`}>
+      <div className={`relative max-w-[78%] min-w-0 flex flex-col ${isMine ? 'items-end' : 'items-start'}`}>
         {showPicker && (
           <div
             className={`absolute ${isMine ? 'right-0' : 'left-0'} -top-9 z-20 flex gap-1 rounded-full bg-white dark:bg-[#1a1a1a] border border-gray-200 dark:border-white/10 px-2 py-1 shadow-lg`}
@@ -60,7 +60,11 @@ const PopupMessageBubble = ({ message, isMine, currentUserId, onReact, onRemoveR
           ) : null}
 
           {message.text ? (
-            <div className={`rounded-2xl px-3 py-2 text-sm leading-relaxed whitespace-pre-wrap break-words ${bubbleClass} ${message.mediaUrl ? 'mt-1.5' : ''}`}>
+            // overflow-wrap:break-word (Tailwind's break-words) deliberately does NOT
+            // shrink a box's min-content size per spec — so a single long unspaced
+            // string (no spaces to break at) still forced this flex-nested bubble to
+            // overflow the popup. An explicit px max-width clamps it for real.
+            <div className={`max-w-[230px] rounded-2xl px-3 py-2 text-sm leading-relaxed whitespace-pre-wrap break-words ${bubbleClass} ${message.mediaUrl ? 'mt-1.5' : ''}`}>
               {message.text}
             </div>
           ) : null}

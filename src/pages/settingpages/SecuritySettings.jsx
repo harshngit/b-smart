@@ -7,6 +7,7 @@ import {
   ArrowLeft, Lock, ShieldCheck, KeyRound, Mail, Eye, EyeOff,
   CheckCircle2, AlertCircle, X, RefreshCw, Smartphone, Loader2,
   ChevronRight, Monitor, Clock, LogOut, Trash2, MessageSquare, Pencil, Check,
+  MessageCircle,
 } from 'lucide-react';
 
 const BASE = 'https://bsmart-backend-dev.bsmart.workers.dev';
@@ -74,6 +75,7 @@ const AlertBanner = ({ type, msg }) => {
 /* ───────────────────────── 2FA modal ───────────────────────── */
 const TwoFAModal = ({ mode, method, email, phone, userId, onClose, onDone }) => {
   const isSms = method === 'sms';
+  const isWhatsapp = method === 'whatsapp';
   const [step, setStep] = useState(1);
   const [otp, setOtp] = useState('');
   const [loading, setLoading] = useState(false);
@@ -92,8 +94,8 @@ const TwoFAModal = ({ mode, method, email, phone, userId, onClose, onDone }) => 
     setError(''); setLoading(true);
     try {
       const token = localStorage.getItem('token');
-      const endpoint = isSms ? `${BASE}/api/sms/send-otp` : `${BASE}/api/email/send-otp`;
-      const body = isSms
+      const endpoint = isWhatsapp ? `${BASE}/api/whatsapp/send-otp` : isSms ? `${BASE}/api/sms/send-otp` : `${BASE}/api/email/send-otp`;
+      const body = (isSms || isWhatsapp)
         ? { phone, purpose: 'two_factor' }
         : { email, purpose: 'two_factor' };
       const res = await fetch(endpoint, {
@@ -113,8 +115,8 @@ const TwoFAModal = ({ mode, method, email, phone, userId, onClose, onDone }) => 
     setError(''); setLoading(true);
     try {
       const token = localStorage.getItem('token');
-      const endpoint = isSms ? `${BASE}/api/sms/verify-otp` : `${BASE}/api/email/verify-otp`;
-      const body = isSms
+      const endpoint = isWhatsapp ? `${BASE}/api/whatsapp/verify-otp` : isSms ? `${BASE}/api/sms/verify-otp` : `${BASE}/api/email/verify-otp`;
+      const body = (isSms || isWhatsapp)
         ? { phone, otp, purpose: 'two_factor' }
         : { email, otp, purpose: 'two_factor' };
       const res = await fetch(endpoint, {
@@ -133,7 +135,7 @@ const TwoFAModal = ({ mode, method, email, phone, userId, onClose, onDone }) => 
     finally { setLoading(false); }
   };
 
-  const maskedTarget = isSms
+  const maskedTarget = (isSms || isWhatsapp)
     ? (phone ? phone.slice(0, -4).replace(/\d/g, '•') + phone.slice(-4) : 'your phone')
     : email;
 
@@ -143,11 +145,11 @@ const TwoFAModal = ({ mode, method, email, phone, userId, onClose, onDone }) => 
         <button onClick={onClose} className="absolute top-3 right-3 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 p-1"><X size={16} /></button>
         <div className="flex items-center gap-2.5 mb-4">
           <div className={`p-2 rounded-xl ${mode === 'enable' ? 'bg-green-50 dark:bg-green-900/20 text-green-600' : 'bg-red-50 dark:bg-red-900/20 text-red-500'}`}>
-            {isSms ? <MessageSquare size={18} /> : <ShieldCheck size={18} />}
+            {isWhatsapp ? <MessageCircle size={18} /> : isSms ? <MessageSquare size={18} /> : <ShieldCheck size={18} />}
           </div>
           <div>
             <p className="font-bold text-sm text-gray-900 dark:text-white">{mode === 'enable' ? 'Enable 2FA' : 'Disable 2FA'}</p>
-            <p className="text-xs text-gray-500">{isSms ? 'via SMS' : 'via Email'} · {maskedTarget}</p>
+            <p className="text-xs text-gray-500">{isWhatsapp ? 'via WhatsApp' : isSms ? 'via SMS' : 'via Email'} · {maskedTarget}</p>
           </div>
         </div>
         <AlertBanner type="success" msg={success} />
@@ -156,21 +158,21 @@ const TwoFAModal = ({ mode, method, email, phone, userId, onClose, onDone }) => 
           <>
             <p className="text-xs text-gray-500 dark:text-gray-400 mb-4">
               {mode === 'enable'
-                ? `A verification code will be sent to your ${isSms ? 'phone number' : 'email'} to confirm enabling 2FA.`
-                : `Verify your identity via ${isSms ? 'SMS' : 'email'} before disabling 2FA.`}
+                ? `A verification code will be sent to your ${(isSms || isWhatsapp) ? 'phone number' : 'email'} to confirm enabling 2FA.`
+                : `Verify your identity via ${isWhatsapp ? 'WhatsApp' : isSms ? 'SMS' : 'email'} before disabling 2FA.`}
             </p>
             <button onClick={sendOtp} disabled={loading}
               className="w-full py-2.5 rounded-xl bg-[#fa3f5e] text-white font-bold text-sm hover:opacity-90 disabled:opacity-60 flex items-center justify-center gap-2">
               {loading
                 ? <><Loader2 size={14} className="animate-spin" /> Sending…</>
-                : isSms ? <><MessageSquare size={14} /> Send SMS Code</> : <><Mail size={14} /> Send Email Code</>}
+                : isWhatsapp ? <><MessageCircle size={14} /> Send WhatsApp Code</> : isSms ? <><MessageSquare size={14} /> Send SMS Code</> : <><Mail size={14} /> Send Email Code</>}
             </button>
           </>
         )}
         {step === 2 && (
           <>
             <p className="text-xs text-gray-500 dark:text-gray-400 mb-4 text-center">
-              Enter the 6-digit code sent to your {isSms ? 'phone' : 'email'}
+              Enter the 6-digit code sent to your {(isSms || isWhatsapp) ? 'phone' : 'email'}
             </p>
             <div className="mb-4"><OtpInput value={otp} onChange={setOtp} /></div>
             <button onClick={verifyOtp} disabled={loading || otp.length < 6}
@@ -313,7 +315,7 @@ const SecuritySettings = () => {
 
   // 2FA state
   const [twoFAEnabled, setTwoFAEnabled] = useState(false);
-  const [twoFAMethod, setTwoFAMethod] = useState('email'); // 'email' | 'sms'
+  const [twoFAMethod, setTwoFAMethod] = useState('email'); // 'email' | 'sms' | 'whatsapp'
   const [twoFAModal, setTwoFAModal] = useState(null);
 
   // Password
@@ -593,6 +595,7 @@ const SecuritySettings = () => {
               {[
                 { key: 'email', label: 'Email OTP', sublabel: `Code sent to ${userEmail || 'your email'}`, icon: Mail, available: true },
                 { key: 'sms', label: 'SMS OTP', sublabel: userPhone ? `Code sent to ${userPhone.slice(0, -4).replace(/\d/g, '•')}${userPhone.slice(-4)}` : 'No phone number added', icon: MessageSquare, available: !!userPhone },
+                { key: 'whatsapp', label: 'WhatsApp OTP', sublabel: userPhone ? `Code sent to ${userPhone.slice(0, -4).replace(/\d/g, '•')}${userPhone.slice(-4)} via WhatsApp` : 'No phone number added', icon: MessageCircle, available: !!userPhone },
                 { key: 'app', label: 'Authenticator App', sublabel: 'Coming soon — Google/Microsoft Authenticator', icon: Smartphone, available: false },
               ].map(({ key, label, sublabel, icon: Icon, available }) => (
                 <button key={key} disabled={!available || !twoFAEnabled || !isEditing}
@@ -628,10 +631,10 @@ const SecuritySettings = () => {
                 <p className="text-xs text-green-700 dark:text-green-400">2FA active — a code will be required at each login.</p>
               </div>
             )}
-            {twoFAMethod === 'sms' && !userPhone && (
+            {(twoFAMethod === 'sms' || twoFAMethod === 'whatsapp') && !userPhone && (
               <div className="mx-4 mb-3 flex items-center gap-2 p-2.5 rounded-xl bg-orange-50 dark:bg-orange-900/10 border border-orange-200 dark:border-orange-900/30">
                 <AlertCircle size={13} className="text-orange-500 shrink-0" />
-                <p className="text-xs text-orange-700 dark:text-orange-400">No phone number on your account. Add one in Profile settings to use SMS OTP.</p>
+                <p className="text-xs text-orange-700 dark:text-orange-400">No phone number on your account. Add one in Profile settings to use {twoFAMethod === 'whatsapp' ? 'WhatsApp' : 'SMS'} OTP.</p>
               </div>
             )}
           </div>

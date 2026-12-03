@@ -9,7 +9,7 @@ import { InterestsModal, InterestedSection } from '../../components/InterestsPic
 import { AD_CATEGORIES_FALLBACK } from '../../constants/interestCategories';
 import {
   ArrowLeft, Camera, Loader2, Check, AlertCircle, CheckCircle2,
-  Pencil, X, Mail, Phone, RefreshCw, Store, UserRound,
+  Pencil, X, Mail, Phone, RefreshCw, Store, UserRound, MessageSquare, MessageCircle,
 } from 'lucide-react';
 
 const GENDER_OPTIONS = [
@@ -85,7 +85,10 @@ const OtpInput = ({ value, onChange }) => {
 
 /* ── Verify OTP modal ─────────────────────────────────────────── */
 const VerifyModal = ({ type, onClose, onVerified }) => {
-  const [step, setStep] = useState('sending'); // 'sending' | 'input' | 'done'
+  // Phone verification starts on a channel-choice screen (SMS vs WhatsApp);
+  // email verification has only one channel, so it still auto-sends.
+  const [step, setStep] = useState(type === 'phone' ? 'channel' : 'sending'); // 'channel' | 'sending' | 'input' | 'done'
+  const [channel, setChannel] = useState('sms'); // 'sms' | 'whatsapp' — phone only
   const [otp, setOtp] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -95,19 +98,19 @@ const VerifyModal = ({ type, onClose, onVerified }) => {
   const confirmUrl = type === 'email' ? '/settings/account/verify-email/confirm' : '/settings/account/verify-phone/confirm';
   const label      = type === 'email' ? 'Email' : 'Phone';
 
-  const handleSend = useCallback(async () => {
-    setLoading(true); setError('');
+  const handleSend = useCallback(async (chosenChannel) => {
+    setLoading(true); setError(''); setStep('sending');
     try {
-      await api.post(sendUrl);
+      await api.post(sendUrl, type === 'phone' ? { channel: chosenChannel || channel } : undefined);
       setStep('input');
       setCooldown(60);
     } catch (e) {
       setError(e?.response?.data?.message || `Failed to send OTP. Try again.`);
       setStep('input');
     } finally { setLoading(false); }
-  }, [sendUrl]);
+  }, [sendUrl, type, channel]);
 
-  useEffect(() => { handleSend(); }, [handleSend]);
+  useEffect(() => { if (type === 'email') handleSend(); }, [type, handleSend]);
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -142,7 +145,7 @@ const VerifyModal = ({ type, onClose, onVerified }) => {
           <div>
             <p className="font-bold text-sm text-gray-900 dark:text-white">Verify {label}</p>
             <p className="text-xs text-gray-500 dark:text-gray-400">
-              {step === 'done' ? `${label} verified!` : `Enter the 6-digit code`}
+              {step === 'done' ? `${label} verified!` : step === 'channel' ? 'Choose how to receive your code' : `Enter the 6-digit code`}
             </p>
           </div>
         </div>
@@ -151,6 +154,32 @@ const VerifyModal = ({ type, onClose, onVerified }) => {
         {error && (
           <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-red-600 dark:text-red-400 text-xs mb-3">
             <AlertCircle size={13} className="shrink-0" /> {error}
+          </div>
+        )}
+
+        {/* Channel choice (phone only) */}
+        {step === 'channel' && (
+          <div className="space-y-2 mb-1">
+            <button onClick={() => { setChannel('sms'); handleSend('sms'); }}
+              className="w-full flex items-center gap-3 px-3.5 py-3 rounded-xl border border-gray-200 dark:border-gray-700 hover:border-[#fa3f5e] hover:bg-[#fa3f5e]/5 transition-colors">
+              <div className="w-8 h-8 rounded-full bg-gray-100 dark:bg-gray-800 text-gray-500 flex items-center justify-center shrink-0">
+                <MessageSquare size={15} />
+              </div>
+              <div className="text-left">
+                <p className="text-sm font-medium text-gray-900 dark:text-white">SMS</p>
+                <p className="text-xs text-gray-500 dark:text-gray-400">Get a code via text message</p>
+              </div>
+            </button>
+            <button onClick={() => { setChannel('whatsapp'); handleSend('whatsapp'); }}
+              className="w-full flex items-center gap-3 px-3.5 py-3 rounded-xl border border-gray-200 dark:border-gray-700 hover:border-[#fa3f5e] hover:bg-[#fa3f5e]/5 transition-colors">
+              <div className="w-8 h-8 rounded-full bg-gray-100 dark:bg-gray-800 text-gray-500 flex items-center justify-center shrink-0">
+                <MessageCircle size={15} />
+              </div>
+              <div className="text-left">
+                <p className="text-sm font-medium text-gray-900 dark:text-white">WhatsApp</p>
+                <p className="text-xs text-gray-500 dark:text-gray-400">Get a code via WhatsApp</p>
+              </div>
+            </button>
           </div>
         )}
 
@@ -166,7 +195,7 @@ const VerifyModal = ({ type, onClose, onVerified }) => {
         {step === 'input' && (
           <>
             <p className="text-xs text-gray-500 dark:text-gray-400 text-center mb-4">
-              Code sent to your {type === 'email' ? 'email address' : 'mobile number'}. Valid for 10 minutes.
+              Code sent to your {type === 'email' ? 'email address' : channel === 'whatsapp' ? 'WhatsApp' : 'mobile number'}. Valid for 10 minutes.
             </p>
             <div className="mb-4">
               <OtpInput value={otp} onChange={setOtp} />
@@ -175,7 +204,7 @@ const VerifyModal = ({ type, onClose, onVerified }) => {
               className="w-full py-2.5 rounded-xl bg-[#fa3f5e] text-white font-bold text-sm hover:opacity-90 disabled:opacity-60 flex items-center justify-center gap-2 mb-2">
               {loading ? <><Loader2 size={14} className="animate-spin" /> Verifying…</> : 'Verify'}
             </button>
-            <button onClick={() => { setOtp(''); handleSend(); }} disabled={cooldown > 0 || loading}
+            <button onClick={() => { setOtp(''); handleSend(channel); }} disabled={cooldown > 0 || loading}
               className="w-full py-2 rounded-xl border border-gray-200 dark:border-gray-700 text-xs text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-50 flex items-center justify-center gap-1.5 transition-colors">
               <RefreshCw size={12} /> {cooldown > 0 ? `Resend in ${cooldown}s` : 'Resend Code'}
             </button>

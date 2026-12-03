@@ -931,10 +931,19 @@ export default function ChatPage() {
   const currentUserIdRef = useRef('');
   const fetchConversationsPromiseRef = useRef(null);
   const activatingConversationRef = useRef({ conversationId: '', promise: null });
+  // Set right before an in-app click navigates to /messages/:id, so the
+  // conversationIdFromUrl effect below (meant for page load / tab switches)
+  // can tell "the click handler already activated this" apart from "the URL
+  // changed from outside" and skip re-fetching + re-flashing the whole list.
+  const clickActivatedConversationIdRef = useRef('');
   const fetchedSharedReelIdsRef = useRef(new Set());
   const autoDownloadImagesRef = useRef(false);
 
   const [search, setSearch] = useState('');
+  // Tracks which conversation row is actively fetching its messages, so the
+  // loading affordance shows on the row you clicked instead of blanking out
+  // the whole chat panel on the right.
+  const [activatingRowId, setActivatingRowId] = useState('');
   const [input, setInput] = useState('');
   const [replyTo, setReplyTo] = useState(null);
   const [contextMenu, setContextMenu] = useState(null);
@@ -1152,6 +1161,7 @@ export default function ChatPage() {
     const conversationId = String(conversation._id);
 
     if (!skipNavigation && String(activeConversationIdRef.current || '') !== conversationId) {
+      clickActivatedConversationIdRef.current = conversationId;
       navigate(`/messages/${conversation._id}`);
     }
 
@@ -1176,6 +1186,7 @@ export default function ChatPage() {
     dispatch(setPage(1));
     dispatch(setHasMore(true));
     dispatch(setIsLoadingMessages(true));
+    setActivatingRowId(conversationId);
 
     const request = (async () => {
       try {
@@ -1197,6 +1208,7 @@ export default function ChatPage() {
         if (activatingConversationRef.current.promise === request) {
           activatingConversationRef.current = { conversationId: '', promise: null };
         }
+        setActivatingRowId((prev) => (prev === conversationId ? '' : prev));
       }
     })();
 
@@ -1429,6 +1441,15 @@ export default function ChatPage() {
     let cancelled = false;
 
     const loadPage = async () => {
+      // A row click already called setConversationAsActive directly before
+      // navigating here — re-running fetchConversations() in that case just
+      // re-flashes the whole list's loading skeleton for no reason. Only
+      // hit the network here for page load / tab switches / back-forward.
+      if (clickActivatedConversationIdRef.current && clickActivatedConversationIdRef.current === conversationIdFromUrl) {
+        clickActivatedConversationIdRef.current = '';
+        return;
+      }
+
       const loaded = await fetchConversations();
       if (cancelled) return;
 
@@ -2708,6 +2729,11 @@ export default function ChatPage() {
                       {!conversation?.isGroup && onlineUserIds.includes(String(getUserId(user))) ? (
                         <span className="absolute bottom-1 right-1 h-3.5 w-3.5 rounded-full border-2 border-white dark:border-[#0a0a0a] bg-[#38d430]" />
                       ) : null}
+                      {activatingRowId === conversation._id ? (
+                        <div className="absolute inset-0 flex items-center justify-center rounded-full bg-black/35">
+                          <div className="h-5 w-5 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+                        </div>
+                      ) : null}
                     </div>
 
                     {/* Text content */}
@@ -2956,9 +2982,10 @@ export default function ChatPage() {
                 className="flex-1 min-h-0 overflow-y-auto px-3 py-4 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
               >
                 {isLoadingMessages && messages.length === 0 ? (
-                  <div className="flex h-full items-center justify-center">
-                    <div className="h-8 w-8 animate-spin rounded-full border-2 border-gray-100 dark:border-[#262626] border-t-[#7C3AED]" />
-                  </div>
+                  // Intentionally blank — the loading affordance lives on the
+                  // conversation row you clicked (see activatingRowId above),
+                  // not as a blocking spinner over the whole chat panel.
+                  null
                 ) : (!messages.length && activeConversation && !activeConversation?.isGroup) ? (
                   <div className="flex min-h-full items-start justify-center px-6 py-10">
                     <div className="flex w-full max-w-md flex-col items-start text-center">

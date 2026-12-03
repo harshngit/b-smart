@@ -35,7 +35,7 @@ const MessagesPanel = ({ currentUserId }) => {
   const sorted = [...conversations].sort((a, b) => new Date(b.lastMessageAt || 0) - new Date(a.lastMessageAt || 0));
 
   return (
-    <div className="hidden md:flex w-[320px] h-[420px] bg-white dark:bg-[#121212] rounded-t-2xl shadow-2xl border border-gray-200 dark:border-white/10 flex-col overflow-hidden animate-in slide-in-from-bottom-4 fade-in duration-300 ease-out">
+    <div className="hidden md:flex w-[320px] h-[420px] bg-white dark:bg-[#121212] rounded-t-2xl shadow-2xl border border-gray-200 dark:border-white/10 flex-col overflow-hidden animate-in slide-in-from-bottom-6 fade-in zoom-in-95 duration-300 ease-out">
       <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100 dark:border-white/10">
         <h2 className="text-base font-bold text-gray-900 dark:text-white">Messages</h2>
         <div className="flex items-center gap-1">

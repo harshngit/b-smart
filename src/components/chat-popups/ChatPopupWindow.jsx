@@ -20,6 +20,7 @@ const ChatPopupWindow = ({ popup }) => {
   const navigate = useNavigate();
   const fileInputRef = useRef(null);
   const bottomRef = useRef(null);
+  const textareaRef = useRef(null);
   const typingTimeoutRef = useRef(null);
   const [input, setInput] = useState('');
   const [showEmoji, setShowEmoji] = useState(false);
@@ -39,7 +40,11 @@ const ChatPopupWindow = ({ popup }) => {
     chatService.getMessages(conversationId, 1, 20)
       .then((data) => {
         const list = Array.isArray(data?.messages) ? data.messages : (Array.isArray(data) ? data : []);
-        dispatch(setPopupMessages({ conversationId, messages: list, page: 1, hasMore: list.length >= 20 }));
+        // getMessages returns newest-first (same API ChatPage.jsx uses) — it
+        // has to be reversed to oldest-first before display, otherwise the
+        // most recent message (e.g. a just-sent "Hi") renders at the TOP of
+        // the list instead of the bottom on every reopen/refetch.
+        dispatch(setPopupMessages({ conversationId, messages: [...list].reverse(), page: 1, hasMore: list.length >= 20 }));
       })
       .catch(() => {})
       .finally(() => dispatch(setPopupLoading({ conversationId, isLoading: false })));
@@ -57,6 +62,7 @@ const ChatPopupWindow = ({ popup }) => {
     if (!trimmed || sending) return;
     setSending(true);
     setInput('');
+    if (textareaRef.current) textareaRef.current.style.height = 'auto';
     try {
       const sent = await chatService.sendMessage(conversationId, { text: trimmed });
       const message = sent?.message || sent;
@@ -75,6 +81,9 @@ const ChatPopupWindow = ({ popup }) => {
     emitTyping(conversationId, currentUserId);
     if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
     typingTimeoutRef.current = setTimeout(() => emitStopTyping(conversationId, currentUserId), 2000);
+    const el = e.target;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 90)}px`;
   };
 
   const handleAttachImage = async (e) => {
@@ -82,8 +91,16 @@ const ChatPopupWindow = ({ popup }) => {
     e.target.value = '';
     if (!file) return;
     try {
+      // uploadChatMedia only stores the file and hands back { media: [...] }
+      // — it is NOT itself a chat message (no sender, no _id). The actual
+      // message has to be created via sendMessage, same as ChatPage does,
+      // otherwise the "message" we'd append has no sender and renders on the
+      // wrong side of the thread.
       const uploaded = await chatService.uploadChatMedia(conversationId, file);
-      const message = uploaded?.message || uploaded;
+      const item = Array.isArray(uploaded?.media) ? uploaded.media[0] : (uploaded?.mediaUrl ? uploaded : null);
+      if (!item?.mediaUrl) return;
+      const sent = await chatService.sendMessage(conversationId, { mediaUrl: item.mediaUrl, mediaType: item.mediaType });
+      const message = sent?.message || sent;
       dispatch(appendPopupMessage({ conversationId, message }));
       emitSendMessage({ conversationId, message });
     } catch { /* non-fatal, mirrors main ChatPage's silent-fail-and-retry UX */ }
@@ -129,7 +146,7 @@ const ChatPopupWindow = ({ popup }) => {
 
   return (
     <div
-      className="w-[320px] bg-white dark:bg-[#121212] rounded-t-2xl shadow-2xl border border-gray-200 dark:border-white/10 flex flex-col overflow-hidden animate-in slide-in-from-bottom-4 fade-in duration-300 ease-out transition-[height] motion-safe:duration-200"
+      className="w-[320px] bg-white dark:bg-[#121212] rounded-t-2xl shadow-2xl border border-gray-200 dark:border-white/10 flex flex-col overflow-hidden animate-in slide-in-from-bottom-6 fade-in zoom-in-95 duration-300 ease-out transition-[height] motion-safe:duration-200"
       style={{ height: minimized ? 'auto' : 420 }}
     >
       {/* Header */}
@@ -188,39 +205,47 @@ const ChatPopupWindow = ({ popup }) => {
 
           <div className="border-t border-gray-100 dark:border-white/10 p-2 relative">
             {showEmoji && (
-              <div className="absolute bottom-full right-0 mb-1 z-30">
+              <div className="absolute bottom-full left-0 mb-1 z-30">
                 <EmojiPicker onEmojiClick={(e) => setInput((v) => v + e.emoji)} width={280} height={320} />
               </div>
             )}
-            {isRecording ? (
-              <VoiceRecorder onSend={handleSendVoice} onCancel={() => setIsRecording(false)} onStateChange={() => {}} />
-            ) : (
-              <div className="flex items-center gap-1">
-                <input type="file" accept="image/*,video/*" ref={fileInputRef} className="hidden" onChange={handleAttachImage} />
-                <button type="button" onClick={() => fileInputRef.current?.click()} className="p-2 rounded-full text-gray-500 hover:bg-gray-100 dark:hover:bg-white/5 shrink-0">
-                  <ImageIcon size={18} />
-                </button>
-                <button type="button" onClick={() => setShowEmoji((v) => !v)} className="p-2 rounded-full text-gray-500 hover:bg-gray-100 dark:hover:bg-white/5 shrink-0">
-                  <Smile size={18} />
-                </button>
-                <input
-                  value={input}
-                  onChange={handleInputChange}
-                  onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend(); } }}
-                  placeholder="Message…"
-                  className="flex-1 min-w-0 bg-gray-100 dark:bg-[#1e1e1e] rounded-full px-3 py-1.5 text-sm outline-none text-gray-900 dark:text-white"
-                />
-                {input.trim() ? (
-                  <button type="button" onClick={() => handleSend()} disabled={sending} className="p-2 rounded-full text-[#fa3f5e] shrink-0 disabled:opacity-50">
-                    <Send size={18} />
+            {/* Same pill-composer styling as the full ChatPage (rounded-[28px],
+                border + focus-within glow) — just scaled down for the popup width.
+                VoiceRecorder stays mounted at all times here (exactly like
+                ChatPage does) instead of being swapped in only after a click —
+                its own idle button IS the mic trigger and starts recording on
+                the very first click; onStateChange keeps isRecording in sync
+                so the rest of the row hides/shows around it. */}
+            <div className={`flex items-end rounded-[24px] bg-gray-50 dark:bg-[#1a1a1a] border border-gray-200 dark:border-white/5 py-1.5 shadow-sm focus-within:shadow-md focus-within:border-gray-300 dark:focus-within:border-white/20 transition-all ${isRecording ? 'px-2.5' : 'gap-1 px-2'}`}>
+              {!isRecording && (
+                <>
+                  <button type="button" onClick={() => setShowEmoji((v) => !v)} className="p-1.5 rounded-full text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/5 transition-colors shrink-0">
+                    <Smile size={18} />
                   </button>
-                ) : (
-                  <button type="button" onClick={() => setIsRecording(true)} className="p-2 rounded-full text-gray-500 hover:bg-gray-100 dark:hover:bg-white/5 shrink-0">
-                    🎤
+                  <textarea
+                    ref={textareaRef}
+                    value={input}
+                    rows={1}
+                    onChange={handleInputChange}
+                    onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend(); } }}
+                    placeholder="Message…"
+                    className="flex-1 min-w-0 resize-none bg-transparent text-sm leading-snug outline-none placeholder:text-gray-400 dark:placeholder:text-gray-500 text-gray-900 dark:text-white px-1 py-1 max-h-[90px] overflow-y-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+                  />
+                  <input type="file" accept="image/*,video/*" ref={fileInputRef} className="hidden" onChange={handleAttachImage} />
+                  <button type="button" onClick={() => fileInputRef.current?.click()} className="p-1.5 rounded-full text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/5 transition-colors shrink-0">
+                    <ImageIcon size={18} />
                   </button>
-                )}
+                </>
+              )}
+              <div className={isRecording ? 'flex-1' : 'flex-shrink-0'}>
+                <VoiceRecorder onSend={handleSendVoice} onCancel={() => setIsRecording(false)} onStateChange={setIsRecording} compact />
               </div>
-            )}
+              {!isRecording && input.trim() ? (
+                <button type="button" onClick={() => handleSend()} disabled={sending} className="p-1.5 rounded-full text-[#fa3f5e] transition hover:bg-[#fa3f5e]/10 shrink-0 disabled:opacity-50">
+                  <Send size={18} />
+                </button>
+              ) : null}
+            </div>
           </div>
         </>
       )}

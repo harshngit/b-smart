@@ -21,6 +21,7 @@ const Layout = () => {
   const chatUnreadCount = useSelector((state) =>
     Object.values(state.chat?.unreadCounts || {}).reduce((sum, count) => sum + Number(count || 0), 0)
   );
+  const isMessagesPanelOpen = useSelector((state) => state.chatPopups?.isPanelOpen);
   const isMessagesPage = location.pathname.startsWith('/messages');
   const isProfilePage = location.pathname.startsWith('/profile');
   const isSettingsPage = location.pathname.startsWith('/settings');
@@ -394,7 +395,11 @@ const Layout = () => {
         <button
           type="button"
           onClick={() => dispatch(toggleMessagesPanel())}
-          className="hidden md:flex fixed bottom-8 right-8 z-50 bg-white dark:bg-[#262626] rounded-full shadow-lg py-2 pl-2 pr-4 items-center gap-2 border border-gray-100 dark:border-gray-800 animate-fade-in hover:scale-105 transition-transform cursor-pointer"
+          className={`hidden md:flex fixed bottom-6 right-8 z-50 bg-white dark:bg-[#262626] rounded-full shadow-lg py-2 pl-2 pr-4 items-center gap-2 border border-gray-100 dark:border-gray-800 transition-all duration-300 ease-out cursor-pointer ${
+            isMessagesPanelOpen
+              ? 'opacity-0 scale-90 translate-y-2 pointer-events-none'
+              : 'opacity-100 scale-100 translate-y-0 animate-fade-in hover:scale-105'
+          }`}
         >
           <div className="flex -space-x-2">
             {recentConversations.map((conversation) => {

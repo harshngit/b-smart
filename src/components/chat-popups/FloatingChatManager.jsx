@@ -44,11 +44,11 @@ const FloatingChatManager = ({ currentUserId, token }) => {
 
   // Popups stack to the LEFT of the Messages panel, newest closest to it —
   // a row-reverse flex so the panel (last in markup) stays rightmost
-  // regardless of how many popups are open. bottom-24 (not bottom-0) clears
-  // the "Messages" pill sitting at bottom-8, so the panel opens cleanly
-  // above it instead of overlapping (the pill's z-50 used to poke through).
+  // regardless of how many popups are open. The Messages pill itself fades
+  // out (see Layout.jsx) whenever the panel is open, so this sits at the
+  // exact same bottom-6 line the pill occupies — equal bottom gap either way.
   return (
-    <div className="hidden md:flex fixed bottom-24 right-8 z-40 flex-row-reverse items-end gap-3">
+    <div className="hidden md:flex fixed bottom-6 right-8 z-40 flex-row-reverse items-end gap-3">
       {isPanelOpen && <MessagesPanel currentUserId={currentUserId} />}
       {popups.map((popup) => (
         <ChatPopupWindow key={popup.conversationId} popup={popup} />
