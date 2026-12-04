@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Calendar, MapPin, Globe, Plus, X, Star, Loader2 } from 'lucide-react';
 import useMediaUploader from '../../hooks/useMediaUploader';
@@ -8,7 +8,8 @@ import {
   inputCls, labelCls, MAX_IMAGES, MAX_HIGHLIGHTS, Req, NumberStepper, TimePicker,
 } from '../../components/productForm/ProductFormFields';
 import DateOverridesEditor from './DateOverridesEditor';
-import { SERVICE_CATEGORIES, RATE_TYPES, DURATIONS, METHODS, defaultAvailability, servicePrice, isBlankSubservice, validateService, validateSubservices, validateServiceTimeArea, textToList, listToText } from '../data/serviceFields';
+import { RATE_TYPES, DURATIONS, METHODS, defaultAvailability, servicePrice, isBlankSubservice, validateService, validateSubservices, validateServiceTimeArea, textToList, listToText } from '../data/serviceFields';
+import { listCategories } from '../../services/marketplaceCategoryService';
 
 const STEPS = [
   { label: 'Service Details', subtitle: 'Add basic information' },
@@ -84,9 +85,20 @@ export default function ServiceForm({ service }) {
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const errorRef = useRef(null);
+  const [categories, setCategories] = useState([]);
+  useEffect(() => {
+    listCategories('service').then((list) => {
+      setCategories(list);
+      // Only default a brand-new service to the first category — an
+      // existing service's empty category (orphaned by an admin deleting
+      // its category) stays empty so the "please update" prompt shows.
+      if (!service) setForm((f) => (f.category ? f : { ...f, category: list[0]?.name || '' }));
+    }).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [form, setForm] = useState(() => ({
     name: service?.name || '', provider: service?.provider || '',
-    category: service?.category || SERVICE_CATEGORIES[0], description: service?.description || '',
+    category: service?.category || '', description: service?.description || '',
     price: service ? String(service.price) : '', rateType: service?.rateType || RATE_TYPES[0],
     duration: service?.duration || '1 hour', visible: service?.visible ?? true,
     method: service?.method || METHODS[0], address: service?.address || '',
@@ -226,7 +238,12 @@ export default function ServiceForm({ service }) {
                 <HighlightsList items={highlights} onChange={setHighlights} max={MAX_HIGHLIGHTS} placeholder="e.g. All equipment included" />
               </div>
               <div className="space-y-4">
-                <Dropdown label={<>Category <Req /></>} value={form.category} options={SERVICE_CATEGORIES} onChange={(value) => setField('category', value)} />
+                <Dropdown label={<>Category <Req /></>} value={form.category} options={categories.map((c) => c.name)} onChange={(value) => setField('category', value)} />
+                {!form.category && (
+                  <p className="text-xs text-amber-600 dark:text-amber-400 -mt-2">
+                    This service has no category (it may have been removed by an admin) — pick one for better visibility in the marketplace.
+                  </p>
+                )}
                 <div>
                   <div className="flex items-center justify-between mb-1.5"><label htmlFor="service-description" className="text-sm font-medium text-gray-700 dark:text-gray-300">Short Description <Req /></label><span className="text-xs text-gray-400">{form.description.length}/500</span></div>
                   <textarea id="service-description" value={form.description} onChange={set('description')} maxLength={500} rows={4} required placeholder="Describe your service..." className={inputCls} />

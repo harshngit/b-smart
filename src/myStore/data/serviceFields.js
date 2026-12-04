@@ -1,4 +1,6 @@
-export const SERVICE_CATEGORIES = ['Home Services', 'Business Consulting', 'Health & Wellness', 'Photography', 'Delivery', 'Education', 'Other'];
+// SERVICE_CATEGORIES used to be hardcoded here — it's now fetched live from
+// GET /marketplace-categories?type=service (see marketplaceCategoryService.js),
+// since categories are admin-managed now.
 export const RATE_TYPES = ['Starting from', 'Fixed price', 'Per hour', 'Per session'];
 export const DURATIONS = ['30 minutes', '1 hour', '2 hours', '2–3 hours', 'Half day', 'Full day'];
 export const METHODS = ['At customer location', 'Online', 'At my location'];

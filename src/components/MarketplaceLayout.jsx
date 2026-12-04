@@ -8,6 +8,7 @@ import { logoutUser } from '../store/authSlice';
 import { toggleTheme } from '../store/themeSlice';
 import { fetchWallet } from '../store/walletSlice';
 import { useNotificationSocket } from '../hooks/useNotificationSocket';
+import { listCategories } from '../services/marketplaceCategoryService';
 
 const NAV_LINKS = [
   { label: 'Home', to: '/', match: (path) => path === '/' },
@@ -33,6 +34,19 @@ const MarketplaceLayout = () => {
   const { unreadCount } = useNotificationSocket({ limit: 10 });
   const [categoriesOpen, setCategoriesOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  // This dropdown used to iterate CATEGORY_STYLE directly, which only ever
+  // had 2 of the then-4 hardcoded categories defined — Home/Beauty (and any
+  // admin-added category since) never showed up. Now sourced from the real,
+  // admin-managed category list (product + service, merged by name).
+  const [categoryList, setCategoryList] = useState([]);
+  useEffect(() => {
+    Promise.all([listCategories('product'), listCategories('service')])
+      .then(([products, services]) => {
+        const names = [...new Set([...products, ...services].map((c) => c.name))].sort();
+        setCategoryList(names);
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     dispatch(fetchWallet());
@@ -90,7 +104,9 @@ const MarketplaceLayout = () => {
               </button>
               {categoriesOpen && (
                 <div className="absolute left-0 top-full mt-1 w-52 rounded-2xl border border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-xl p-2 z-50">
-                  {Object.entries(CATEGORY_STYLE).map(([name, { icon: CatIcon, text, bg }]) => (
+                  {categoryList.map((name) => {
+                    const { icon: CatIcon, text, bg } = CATEGORY_STYLE[name] || { icon: Package, text: 'text-[#fa3f5e]', bg: 'bg-gray-50 dark:bg-gray-800' };
+                    return (
                     <Link
                       key={name}
                       to={`/market/category/${encodeURIComponent(name)}`}
@@ -101,7 +117,8 @@ const MarketplaceLayout = () => {
                       </span>
                       {name}
                     </Link>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>

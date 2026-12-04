@@ -2,7 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Store, ChevronRight, ChevronLeft, Search, SlidersHorizontal, X, BadgeCheck, ShieldCheck, LayoutGrid, List } from 'lucide-react';
 import ServiceIcon from '../myStore/components/ServiceIcon';
-import { SERVICE_CATEGORIES, METHODS } from '../myStore/data/serviceFields';
+import { METHODS } from '../myStore/data/serviceFields';
+import { listCategories } from '../services/marketplaceCategoryService';
 import { SERVICE_BANNER_IMAGES } from '../data/marketplaceBannerImages';
 import MarketplaceBanner from '../components/MarketplaceBanner';
 import useMarketplaceWishlist from '../hooks/useMarketplaceWishlist';
@@ -22,6 +23,8 @@ export default function ServicesPage() {
 
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('All');
+  const [serviceCategories, setServiceCategories] = useState([]);
+  useEffect(() => { listCategories('service').then((list) => setServiceCategories(list.map((c) => c.name))).catch(() => {}); }, []);
   const [methodFilter, setMethodFilter] = useState('All');
   const [sortBy, setSortBy] = useState('Recommended');
   const [minRating, setMinRating] = useState('Any rating');
@@ -149,7 +152,7 @@ export default function ServicesPage() {
         >
           All Services
         </button>
-        {SERVICE_CATEGORIES.map((name) => (
+        {serviceCategories.map((name) => (
           <button
             key={name}
             type="button"

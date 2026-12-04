@@ -1,10 +1,11 @@
-import React, { useState, useMemo, useRef } from 'react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AlertCircle, Loader2, Star, Truck } from 'lucide-react';
 import useMediaUploader from '../hooks/useMediaUploader';
 import influencerProductService, { prepareProductImages, prepareVariantImages, productFormToApiPayload } from '../services/influencerProductService';
+import { listCategories } from '../services/marketplaceCategoryService';
 import {
-  CATEGORIES, STATUS_OPTIONS, RETURN_POLICY_OPTIONS, WARRANTY_OPTIONS, COUNTRY_OPTIONS,
+  STATUS_OPTIONS, RETURN_POLICY_OPTIONS, WARRANTY_OPTIONS, COUNTRY_OPTIONS,
   MAX_IMAGES, MAX_HIGHLIGHTS, inputCls, labelCls, Req, NumberStepper,
   Stepper, SectionCard, Checkbox, Dropdown, HighlightsList, DimensionsInput, WeightInput,
   VariantsPricingTable, ImageGallery, CompletenessCard,
@@ -18,8 +19,16 @@ const AddProduct = () => {
   const [mainImageIndex, setMainImageIndex] = useState(0);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [categories, setCategories] = useState([]);
+  useEffect(() => {
+    listCategories('product').then((list) => {
+      setCategories(list);
+      setForm((f) => (f.category ? f : { ...f, category: list[0]?.name || '' }));
+    }).catch(() => {});
+  }, []);
+
   const [form, setForm] = useState({
-    name: '', brand: '', category: 'Fashion', shortDescription: '',
+    name: '', brand: '', category: '', shortDescription: '',
     mrp: '', sellingPrice: '', stockQuantity: '', sku: '',
     trackInventory: true, status: 'Active',
     packageWeight: '', weightUnit: 'kg', dimLength: '', dimWidth: '', dimHeight: '', dispatchTime: '', hsnGst: '',
@@ -179,7 +188,7 @@ const AddProduct = () => {
               </div>
 
               <div className="space-y-4">
-                <Dropdown label={<>Category <Req /></>} value={form.category} options={CATEGORIES} onChange={(v) => setField('category', v)} />
+                <Dropdown label={<>Category <Req /></>} value={form.category} options={categories.map((c) => c.name)} onChange={(v) => setField('category', v)} />
                 <div>
                   <div className="flex items-center justify-between mb-1.5">
                     <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Short Description <Req /></label>

@@ -3,7 +3,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { AlertCircle, Plus, Search, Pencil, Calendar, CalendarOff, Trash2, Eye, EyeOff, Download, Briefcase, CalendarCheck, Receipt, Trophy, Star, Video, MapPin } from 'lucide-react';
 import { Dropdown } from '../../components/productForm/ProductFormFields';
-import { SERVICE_CATEGORIES, servicePrice } from '../data/serviceFields';
+import { servicePrice } from '../data/serviceFields';
+import { listCategories } from '../../services/marketplaceCategoryService';
 import influencerServiceService from '../../services/influencerServiceService';
 import serviceBookingService from '../../services/serviceBookingService';
 import { money } from '../data/orderFilters';
@@ -28,6 +29,8 @@ export default function StoreServices() {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('All status');
   const [categoryFilter, setCategoryFilter] = useState('All categories');
+  const [serviceCategories, setServiceCategories] = useState([]);
+  useEffect(() => { listCategories('service').then((list) => setServiceCategories(list.map((c) => c.name))).catch(() => {}); }, []);
   const [sortBy, setSortBy] = useState('Most booked');
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState([]);
@@ -192,7 +195,7 @@ export default function StoreServices() {
           <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
           <input aria-label="Search services" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder="Search by service title, keyword" className="w-full pl-9 pr-3 py-2.5 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#fa3f5e]/20 focus:border-[#fa3f5e] dark:text-white" />
         </div>
-        <Dropdown className="w-44" value={categoryFilter} options={['All categories', ...SERVICE_CATEGORIES]} onChange={(value) => { setCategoryFilter(value); setPage(1); }} />
+        <Dropdown className="w-44" value={categoryFilter} options={['All categories', ...serviceCategories]} onChange={(value) => { setCategoryFilter(value); setPage(1); }} />
         <Dropdown className="w-36" value={status} options={['All status', 'Visible', 'Hidden']} onChange={(value) => { setStatus(value); setPage(1); }} />
         <Dropdown className="w-44" value={sortBy} options={SORT_OPTIONS} onChange={(value) => { setSortBy(value); setPage(1); }} />
       </div>

@@ -4,7 +4,9 @@ import { useFloating, autoUpdate, offset, flip, shift } from '@floating-ui/react
 import { HexColorPicker } from 'react-colorful';
 import { ChevronDown, ChevronUp, ImagePlus, GripVertical, X, Plus, Check, Clock } from 'lucide-react';
 
-export const CATEGORIES = ['Fashion', 'Tech', 'Home', 'Beauty'];
+// CATEGORIES used to be hardcoded here — it's now fetched live from
+// GET /marketplace-categories?type=product (see marketplaceCategoryService.js)
+// by AddProduct.jsx / EditProduct.jsx, since categories are admin-managed now.
 export const STATUS_OPTIONS = ['Draft', 'Active', 'Out of Stock'];
 export const RETURN_POLICY_OPTIONS = ['7 Days Replacement', '10 Days Return', '15 Days Return', 'No Returns'];
 export const WARRANTY_OPTIONS = ['None', '3 Months Manufacturer Warranty', '6 Months Manufacturer Warranty', '1 Year Manufacturer Warranty'];

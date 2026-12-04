@@ -3,8 +3,9 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { AlertCircle, Loader2, Star, Truck } from 'lucide-react';
 import useMediaUploader from '../hooks/useMediaUploader';
 import influencerProductService, { prepareProductImages, prepareVariantImages, productFormToApiPayload } from '../services/influencerProductService';
+import { listCategories } from '../services/marketplaceCategoryService';
 import {
-  CATEGORIES, STATUS_OPTIONS, RETURN_POLICY_OPTIONS, WARRANTY_OPTIONS, COUNTRY_OPTIONS,
+  STATUS_OPTIONS, RETURN_POLICY_OPTIONS, WARRANTY_OPTIONS, COUNTRY_OPTIONS,
   MAX_IMAGES, MAX_HIGHLIGHTS, inputCls, labelCls, Req, NumberStepper,
   Stepper, SectionCard, Checkbox, Dropdown, HighlightsList, DimensionsInput, parseDimensions,
   VariantsPricingTable, ImageGallery, CompletenessCard,
@@ -12,7 +13,7 @@ import {
 } from '../components/productForm/ProductFormFields';
 
 const emptyProductForm = () => ({
-  name: '', brand: '', category: 'Fashion', shortDescription: '',
+  name: '', brand: '', category: '', shortDescription: '',
   mrp: '', sellingPrice: '', stockQuantity: '', sku: '',
   trackInventory: true, status: 'Draft',
   packageWeight: '', weightUnit: 'kg', dimLength: '', dimWidth: '', dimHeight: '',
@@ -56,6 +57,8 @@ const EditProduct = () => {
   const [product, setProduct] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [categories, setCategories] = useState([]);
+  useEffect(() => { listCategories('product').then(setCategories).catch(() => {}); }, []);
   const [error, setError] = useState('');
 
   const [activeStep, setActiveStep] = useState(1);
@@ -252,7 +255,12 @@ const EditProduct = () => {
               </div>
 
               <div className="space-y-4">
-                <Dropdown label={<>Category <Req /></>} value={form.category} options={CATEGORIES} onChange={(v) => setField('category', v)} />
+                <Dropdown label={<>Category <Req /></>} value={form.category} options={categories.map((c) => c.name)} onChange={(v) => setField('category', v)} />
+                {!form.category && (
+                  <p className="text-xs text-amber-600 dark:text-amber-400 -mt-2">
+                    This product has no category (it may have been removed by an admin) — pick one for better visibility in the marketplace.
+                  </p>
+                )}
                 <div>
                   <div className="flex items-center justify-between mb-1.5">
                     <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Short Description <Req /></label>
