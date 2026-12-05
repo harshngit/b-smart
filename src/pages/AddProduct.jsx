@@ -4,10 +4,11 @@ import { AlertCircle, Loader2, Star, Truck } from 'lucide-react';
 import useMediaUploader from '../hooks/useMediaUploader';
 import influencerProductService, { prepareProductImages, prepareVariantImages, productFormToApiPayload } from '../services/influencerProductService';
 import { listCategories } from '../services/marketplaceCategoryService';
+import { listTags } from '../services/marketplaceTagService';
 import {
   STATUS_OPTIONS, RETURN_POLICY_OPTIONS, WARRANTY_OPTIONS, COUNTRY_OPTIONS,
   MAX_IMAGES, MAX_HIGHLIGHTS, inputCls, labelCls, Req, NumberStepper,
-  Stepper, SectionCard, Checkbox, Dropdown, HighlightsList, DimensionsInput, WeightInput,
+  Stepper, SectionCard, Checkbox, Dropdown, TagPicker, HighlightsList, DimensionsInput, WeightInput,
   VariantsPricingTable, ImageGallery, CompletenessCard,
   emptyVariant,
 } from '../components/productForm/ProductFormFields';
@@ -20,15 +21,17 @@ const AddProduct = () => {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [categories, setCategories] = useState([]);
+  const [tagOptions, setTagOptions] = useState([]);
   useEffect(() => {
     listCategories('product').then((list) => {
       setCategories(list);
       setForm((f) => (f.category ? f : { ...f, category: list[0]?.name || '' }));
     }).catch(() => {});
+    listTags('product').then(setTagOptions).catch(() => {});
   }, []);
 
   const [form, setForm] = useState({
-    name: '', brand: '', category: '', shortDescription: '',
+    name: '', brand: '', category: '', tags: [], shortDescription: '',
     mrp: '', sellingPrice: '', stockQuantity: '', sku: '',
     trackInventory: true, status: 'Active',
     packageWeight: '', weightUnit: 'kg', dimLength: '', dimWidth: '', dimHeight: '', dispatchTime: '', hsnGst: '',
@@ -189,6 +192,7 @@ const AddProduct = () => {
 
               <div className="space-y-4">
                 <Dropdown label={<>Category <Req /></>} value={form.category} options={categories.map((c) => c.name)} onChange={(v) => setField('category', v)} />
+                <TagPicker value={form.tags} options={tagOptions} onChange={(v) => setField('tags', v)} />
                 <div>
                   <div className="flex items-center justify-between mb-1.5">
                     <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Short Description <Req /></label>

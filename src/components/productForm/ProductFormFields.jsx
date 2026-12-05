@@ -263,6 +263,46 @@ export const Dropdown = ({ label, value, options, onChange, className = '', labe
   );
 };
 
+// ─── Optional, multi-select tag chips (e.g. "25% off", "New") ─────────────────
+// Unlike Dropdown/Category, nothing here is required — a seller may pick
+// zero, one, or several. `options` is the admin-managed tag list for this
+// listing type (see marketplaceTagService.js); `value` is the array of
+// currently-selected tag names.
+export const TagPicker = ({ label = 'Tags (optional)', value = [], options = [], onChange }) => {
+  const toggle = (name) => {
+    onChange(value.includes(name) ? value.filter((t) => t !== name) : [...value, name]);
+  };
+
+  return (
+    <div>
+      {label && <label className={labelCls}>{label}</label>}
+      {options.length === 0 ? (
+        <p className="text-xs text-gray-400">No tags available yet.</p>
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          {options.map((opt) => {
+            const active = value.includes(opt.name);
+            return (
+              <button
+                key={opt._id || opt.name}
+                type="button"
+                onClick={() => toggle(opt.name)}
+                className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
+                  active
+                    ? 'bg-[#fa3f5e] border-[#fa3f5e] text-white'
+                    : 'bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-800 text-gray-600 dark:text-gray-300 hover:border-[#fa3f5e]'
+                }`}
+              >
+                {opt.name}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+};
+
 // ─── Package weight: number + selectable unit (kg / g / lb / oz) ──────────────
 export const WeightInput = ({ value, unit, onValueChange, onUnitChange }) => (
   <div>

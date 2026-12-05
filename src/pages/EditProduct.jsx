@@ -4,16 +4,17 @@ import { AlertCircle, Loader2, Star, Truck } from 'lucide-react';
 import useMediaUploader from '../hooks/useMediaUploader';
 import influencerProductService, { prepareProductImages, prepareVariantImages, productFormToApiPayload } from '../services/influencerProductService';
 import { listCategories } from '../services/marketplaceCategoryService';
+import { listTags } from '../services/marketplaceTagService';
 import {
   STATUS_OPTIONS, RETURN_POLICY_OPTIONS, WARRANTY_OPTIONS, COUNTRY_OPTIONS,
   MAX_IMAGES, MAX_HIGHLIGHTS, inputCls, labelCls, Req, NumberStepper,
-  Stepper, SectionCard, Checkbox, Dropdown, HighlightsList, DimensionsInput, parseDimensions,
+  Stepper, SectionCard, Checkbox, Dropdown, TagPicker, HighlightsList, DimensionsInput, parseDimensions,
   VariantsPricingTable, ImageGallery, CompletenessCard,
   emptyVariant, WeightInput, parseWeight,
 } from '../components/productForm/ProductFormFields';
 
 const emptyProductForm = () => ({
-  name: '', brand: '', category: '', shortDescription: '',
+  name: '', brand: '', category: '', tags: [], shortDescription: '',
   mrp: '', sellingPrice: '', stockQuantity: '', sku: '',
   trackInventory: true, status: 'Draft',
   packageWeight: '', weightUnit: 'kg', dimLength: '', dimWidth: '', dimHeight: '',
@@ -29,6 +30,7 @@ const productToForm = (product) => {
     name: product?.name || '',
     brand: product?.vendor || '',
     category: product?.category || 'Fashion',
+    tags: Array.isArray(product?.tags) ? product.tags : [],
     shortDescription: product?.description || '',
     mrp: product?.mrp ? String(product.mrp) : (product ? String(product.price) : ''),
     sellingPrice: product ? String(product.price) : '',
@@ -59,6 +61,8 @@ const EditProduct = () => {
   const [saving, setSaving] = useState(false);
   const [categories, setCategories] = useState([]);
   useEffect(() => { listCategories('product').then(setCategories).catch(() => {}); }, []);
+  const [tagOptions, setTagOptions] = useState([]);
+  useEffect(() => { listTags('product').then(setTagOptions).catch(() => {}); }, []);
   const [error, setError] = useState('');
 
   const [activeStep, setActiveStep] = useState(1);
@@ -261,6 +265,7 @@ const EditProduct = () => {
                     This product has no category (it may have been removed by an admin) — pick one for better visibility in the marketplace.
                   </p>
                 )}
+                <TagPicker value={form.tags} options={tagOptions} onChange={(v) => setField('tags', v)} />
                 <div>
                   <div className="flex items-center justify-between mb-1.5">
                     <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Short Description <Req /></label>

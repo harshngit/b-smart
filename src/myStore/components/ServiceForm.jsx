@@ -4,12 +4,13 @@ import { Calendar, MapPin, Globe, Plus, X, Star, Loader2 } from 'lucide-react';
 import useMediaUploader from '../../hooks/useMediaUploader';
 import influencerServiceService, { serviceFormToApiPayload } from '../../services/influencerServiceService';
 import {
-  Stepper, SectionCard, ImageGallery, Dropdown, HighlightsList, CompletenessCard, Checkbox,
+  Stepper, SectionCard, ImageGallery, Dropdown, TagPicker, HighlightsList, CompletenessCard, Checkbox,
   inputCls, labelCls, MAX_IMAGES, MAX_HIGHLIGHTS, Req, NumberStepper, TimePicker,
 } from '../../components/productForm/ProductFormFields';
 import DateOverridesEditor from './DateOverridesEditor';
 import { RATE_TYPES, DURATIONS, METHODS, defaultAvailability, servicePrice, isBlankSubservice, validateService, validateSubservices, validateServiceTimeArea, textToList, listToText } from '../data/serviceFields';
 import { listCategories } from '../../services/marketplaceCategoryService';
+import { listTags } from '../../services/marketplaceTagService';
 
 const STEPS = [
   { label: 'Service Details', subtitle: 'Add basic information' },
@@ -96,9 +97,12 @@ export default function ServiceForm({ service }) {
     }).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  const [tagOptions, setTagOptions] = useState([]);
+  useEffect(() => { listTags('service').then(setTagOptions).catch(() => {}); }, []);
   const [form, setForm] = useState(() => ({
     name: service?.name || '', provider: service?.provider || '',
-    category: service?.category || '', description: service?.description || '',
+    category: service?.category || '', tags: Array.isArray(service?.tags) ? service.tags : [],
+    description: service?.description || '',
     price: service ? String(service.price) : '', rateType: service?.rateType || RATE_TYPES[0],
     duration: service?.duration || '1 hour', visible: service?.visible ?? true,
     method: service?.method || METHODS[0], address: service?.address || '',
@@ -244,6 +248,7 @@ export default function ServiceForm({ service }) {
                     This service has no category (it may have been removed by an admin) — pick one for better visibility in the marketplace.
                   </p>
                 )}
+                <TagPicker value={form.tags} options={tagOptions} onChange={(value) => setField('tags', value)} />
                 <div>
                   <div className="flex items-center justify-between mb-1.5"><label htmlFor="service-description" className="text-sm font-medium text-gray-700 dark:text-gray-300">Short Description <Req /></label><span className="text-xs text-gray-400">{form.description.length}/500</span></div>
                   <textarea id="service-description" value={form.description} onChange={set('description')} maxLength={500} rows={4} required placeholder="Describe your service..." className={inputCls} />

@@ -8,7 +8,7 @@ import { servicePrice } from '../myStore/data/serviceFields';
 import { getProfilePath } from '../utils/profilePath';
 import useMarketplaceWishlist from '../hooks/useMarketplaceWishlist';
 import { CATEGORY_STYLE } from '../data/marketplaceCategoryStyle';
-import { MARKETPLACE_BANNER_IMAGES, CATEGORY_IMAGE } from '../data/marketplaceBannerImages';
+import { MARKETPLACE_BANNER_IMAGES } from '../data/marketplaceBannerImages';
 import MarketplaceBanner from '../components/MarketplaceBanner';
 import { Dropdown } from '../components/productForm/ProductFormFields';
 import influencerProductService from '../services/influencerProductService';
@@ -17,11 +17,16 @@ import api from '../lib/api';
 
 const FILTERS = ['All', 'Products', 'Services'];
 
-// Real tile backdrop colors pulled directly from the Figma "Marketplace
-// Home" file — Fashion and Beauty have their own, every other category
-// shares the same default tint there too (not a shortcut we're taking).
-const CATEGORY_TILE_COLOR = { Fashion: '#FBE1B0', Beauty: '#FAE5C7' };
-const DEFAULT_TILE_COLOR = '#99E6EF';
+// Pastel tile backdrop palette (colors pulled from the Figma "Marketplace
+// Home" file) assigned by a stable hash of the category's own name, so every
+// real category a seller has actually listed under gets a tile color —
+// instead of only the couple of names someone bothered to hardcode.
+const CATEGORY_TILE_PALETTE = ['#99E6EF', '#FBE1B0', '#FAE5C7', '#C9E4DE', '#F6D6D6', '#D7E3FC', '#FDE68A'];
+const tileColorForCategory = (name) => {
+  let hash = 0;
+  for (let i = 0; i < name.length; i += 1) hash = (hash * 31 + name.charCodeAt(i)) | 0;
+  return CATEGORY_TILE_PALETTE[Math.abs(hash) % CATEGORY_TILE_PALETTE.length];
+};
 
 const MarketCardSkeleton = () => (
   <div className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm dark:border-gray-800 dark:bg-gray-900">
@@ -119,6 +124,13 @@ export const ProductCard = ({ product, isFavorite, onToggleFavorite, cartQuantit
               </span>
               {lowStock && <span className="rounded-full bg-[#fa3f5e] px-2 py-0.5 text-[10px] font-bold uppercase text-white">Only {product.stockQuantity} left</span>}
             </div>
+            {product.tags?.length > 0 && (
+              <div className="flex flex-wrap gap-1 mt-1.5">
+                {product.tags.map((tag) => (
+                  <span key={tag} className="rounded-full bg-violet-500 px-2 py-0.5 text-[10px] font-bold text-white">{tag}</span>
+                ))}
+              </div>
+            )}
           </div>
           <div className="flex items-end justify-between gap-3 mt-3">
             <div className="flex items-baseline gap-2">
@@ -149,9 +161,14 @@ export const ProductCard = ({ product, isFavorite, onToggleFavorite, cartQuantit
             ? <img ref={imageRef} src={image} alt={product.name} className="w-full h-full object-cover transition-transform duration-300 hover:scale-105" />
             : <Icon size={44} className={`${text} opacity-70`} />}
         </Link>
-        <span className={`absolute top-3 left-3 flex items-center gap-1 px-2 py-1 rounded-lg bg-white/95 dark:bg-gray-900/95 text-[10px] font-bold tracking-wide uppercase ${text}`}>
-          <Icon size={11} /> {showType ? `Product · ${product.category}` : product.category}
-        </span>
+        <div className="absolute top-3 left-3 flex flex-col items-start gap-1">
+          <span className={`flex items-center gap-1 px-2 py-1 rounded-lg bg-white/95 dark:bg-gray-900/95 text-[10px] font-bold tracking-wide uppercase ${text}`}>
+            <Icon size={11} /> {showType ? `Product · ${product.category}` : product.category}
+          </span>
+          {product.tags?.map((tag) => (
+            <span key={tag} className="rounded-full bg-violet-500 px-2 py-0.5 text-[10px] font-bold text-white">{tag}</span>
+          ))}
+        </div>
         <button
           type="button"
           aria-label={`${isFavorite ? 'Remove' : 'Add'} ${product.name} ${isFavorite ? 'from' : 'to'} wishlist`}
@@ -253,6 +270,13 @@ export const ServiceCard = ({ service, isFavorite, onToggleFavorite, showType = 
               <span className="flex items-center gap-1"><Star size={12} className="fill-amber-400 text-amber-400" /> {service.rating > 0 ? service.rating : 'New'}{service.reviews > 0 && <span className="text-gray-400">({service.reviews})</span>}</span>
               <span className="flex items-center gap-1"><MethodIcon size={12} /> {service.method}</span>
             </div>
+            {service.tags?.length > 0 && (
+              <div className="flex flex-wrap gap-1 mt-1.5">
+                {service.tags.map((tag) => (
+                  <span key={tag} className="rounded-full bg-violet-500 px-2 py-0.5 text-[10px] font-bold text-white">{tag}</span>
+                ))}
+              </div>
+            )}
           </div>
           <div className="flex items-end justify-between gap-3 mt-3">
             <div>
@@ -294,6 +318,13 @@ export const ServiceCard = ({ service, isFavorite, onToggleFavorite, showType = 
         >
           <Heart size={15} className={isFavorite ? 'fill-[#fa3f5e] text-[#fa3f5e]' : 'text-gray-500'} />
         </button>
+        {service.tags?.length > 0 && (
+          <div className="absolute bottom-3 left-3 flex flex-wrap gap-1">
+            {service.tags.map((tag) => (
+              <span key={tag} className="rounded-full bg-violet-500 px-2 py-0.5 text-[10px] font-bold text-white">{tag}</span>
+            ))}
+          </div>
+        )}
       </div>
 
       <div className="flex flex-1 flex-col p-4">
@@ -456,23 +487,23 @@ const Market = () => {
   const categories = ['All categories', ...new Set([...listedProducts, ...listedServices].map((item) => item.category).filter(Boolean))];
 
   // Real per-category counts — drives the "Explore By Category" tiles below
-  // instead of the fabricated sub-category numbers the Figma file had. The
-  // representative photo is a real listing's image where no dedicated
-  // category photo exists (src/data/marketplaceBannerImages.js only has one
-  // for Fashion/Tech) — never a stock placeholder.
+  // instead of the fabricated sub-category numbers the Figma file had. Fully
+  // dynamic: whatever categories sellers have actually listed under show up
+  // here, with a real listing photo as the tile's image (never a stock
+  // placeholder) and a tile color picked deterministically from the name.
   const categoryCounts = categories
     .filter((name) => name !== 'All categories')
     .map((name) => {
       const matchingProducts = listedProducts.filter((p) => p.category === name);
       const matchingServices = listedServices.filter((s) => s.category === name);
-      const representativeImage = CATEGORY_IMAGE[name]
-        || matchingProducts.find((p) => p.images?.[0])?.images?.[0]
+      const representativeImage = matchingProducts.find((p) => p.images?.[0])?.images?.[0]
         || matchingServices.find((s) => s.images?.[0])?.images?.[0]
         || null;
       return {
         name,
         count: matchingProducts.length + matchingServices.length,
         image: representativeImage,
+        tileColor: tileColorForCategory(name),
       };
     })
     .sort((a, b) => b.count - a.count);
@@ -674,10 +705,9 @@ const Market = () => {
         <section className="mb-10">
           <h2 className="text-lg font-bold text-gray-900 dark:text-white mb-3">Explore By Category</h2>
           <div className="flex gap-3 overflow-x-auto pb-8 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
-            {categoryCounts.map(({ name, image }) => {
+            {categoryCounts.map(({ name, image, tileColor }) => {
               const style = CATEGORY_STYLE[name] || { icon: Package, text: 'text-[#fa3f5e]' };
               const CatIcon = style.icon;
-              const tileColor = CATEGORY_TILE_COLOR[name] || DEFAULT_TILE_COLOR;
               const active = categoryFilter === name;
               return (
                 <button
