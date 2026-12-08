@@ -18,18 +18,19 @@ export default function useMarketplaceWishlist() {
   }, [dispatch, userId]);
 
   const isSaved = (type, id) => (
-    type === 'product' && products.some((item) => String(item.id) === String(id))
+    products.some((item) => item.type === type && String(item.id) === String(id))
   );
 
   const toggle = (type, id, product = null) => {
-    if (!userId || type !== 'product' || id == null) return;
-    const payload = { productId: id, product };
+    if (!userId || id == null) return;
+    const payload = { type, id, product };
     dispatch(isSaved(type, id) ? removeWishlistItem(payload) : addWishlistItem(payload));
   };
 
   return {
-    items: products.map((item) => ({ type: 'product', id: String(item.id) })),
-    products,
+    items: products.map((item) => ({ type: item.type, id: String(item.id) })),
+    products: products.filter((item) => item.type === 'product'),
+    services: products.filter((item) => item.type === 'service'),
     loading,
     error,
     isSaved,

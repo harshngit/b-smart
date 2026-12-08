@@ -88,6 +88,13 @@ export default function Cart() {
     const discountPercent = hasDiscount ? Math.round((1 - item.price / mrp) * 100) : 0;
     const stockQuantity = catalogProduct?.stockQuantity;
     const lowStock = typeof stockQuantity === 'number' && stockQuantity > 0 && stockQuantity <= 5;
+    // Mirrors cartSlice's capFor() — keeps the UI in sync with the cap the
+    // reducer itself enforces, so the "+" button visibly stops instead of
+    // silently doing nothing past the limit.
+    const maxQty = (catalogProduct?.trackInventory !== false && typeof stockQuantity === 'number' && stockQuantity > 0)
+      ? stockQuantity
+      : 10;
+    const atMax = item.qty >= maxQty;
     return <article key={item.id} className="flex items-start gap-3 p-3 border border-gray-100 dark:border-gray-800 rounded-xl">
       {!item.saved && <input type="checkbox" aria-label={`Select ${item.name}`} checked={item.selected !== false} onChange={() => dispatch(toggleSelection(item.id))} className="w-4 h-4 mt-1 shrink-0 accent-[#fa3f5e] cursor-pointer" />}
       <CartImage item={{ ...product, ...item }} />
@@ -125,10 +132,11 @@ export default function Cart() {
               <Minus size={13} />
             </button>
             <span aria-label={`Quantity of ${item.name}`} className="min-w-4 text-center text-sm font-semibold text-gray-900 dark:text-white">{item.qty}</span>
-            <button type="button" aria-label={`Increase quantity of ${item.name}`} onClick={() => dispatch(incrementQty(item.id))} className="flex h-6 w-6 items-center justify-center rounded-full bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700">
+            <button type="button" aria-label={`Increase quantity of ${item.name}`} disabled={atMax} onClick={() => dispatch(incrementQty(item.id))} className="flex h-6 w-6 items-center justify-center rounded-full bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-gray-200 dark:hover:bg-gray-700 disabled:hover:bg-gray-100 dark:disabled:hover:bg-gray-800">
               <Plus size={13} />
             </button>
           </div>
+          {atMax && <span className="text-[11px] font-semibold text-gray-400">Max {maxQty} reached</span>}
           <div className="flex items-center gap-4 text-xs text-gray-500 dark:text-gray-400">
             <button type="button" onClick={() => dispatch(toggleSaved(item.id))} className="flex items-center gap-1.5 hover:text-[#fa3f5e]"><Heart size={14} className={item.saved ? 'fill-[#fa3f5e] text-[#fa3f5e]' : ''} />{item.saved ? 'Move to cart' : 'Save for later'}</button>
             <button type="button" aria-label={`Remove ${item.name}`} onClick={() => dispatch(removeItem(item.id))} className="flex items-center gap-1.5 hover:text-[#fa3f5e] disabled:opacity-40"><Trash2 size={14} />Remove</button>

@@ -71,6 +71,8 @@ export const ProductCard = ({ product, isFavorite, onToggleFavorite, cartQuantit
       images: product.images || [],
       image,
       qty: 1,
+      stockQuantity: product.stockQuantity,
+      trackInventory: product.trackInventory,
       variant: product.variants?.[0] ? { color: product.variants[0].color, size: product.variants[0].size || 'One Size' } : undefined,
       storeName: product.vendor,
       storeAvatar: product.seller?.avatar_url,

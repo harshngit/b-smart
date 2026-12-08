@@ -70,6 +70,11 @@ const ProductDetail = () => {
   const [apiProductPool, setApiProductPool] = useState([]);
   const currentApiProduct = apiProduct && String(apiProduct.id) === String(productId) ? apiProduct : null;
   const product = currentApiProduct || fallbackProduct;
+  // Mirrors cartSlice's capFor() — a sane ceiling (10) when the listing has
+  // no usable stock/tracking info, otherwise capped to actual stock.
+  const maxQty = (product?.trackInventory !== false && Number.isFinite(product?.stockQuantity) && product.stockQuantity > 0)
+    ? product.stockQuantity
+    : 10;
   const [qty, setQty] = useState(1);
   const [selectedVariant, setSelectedVariant] = useState(0);
   const [adding, setAdding] = useState(false);
@@ -158,6 +163,8 @@ const ProductDetail = () => {
       images: product.images || [],
       image: product.images?.[0],
       qty,
+      stockQuantity: product.stockQuantity,
+      trackInventory: product.trackInventory,
       variant: product.variants?.[selectedVariant] ? { color: product.variants[selectedVariant].color, size: product.variants[selectedVariant].size || 'One Size' } : undefined,
       storeName: product.vendor,
       storeAvatar: product.seller?.avatar_url,
@@ -353,10 +360,15 @@ const ProductDetail = () => {
                     <Minus size={14} />
                   </button>
                   <span className="w-8 text-center text-sm font-semibold text-gray-900 dark:text-white">{qty}</span>
-                  <button onClick={() => setQty((q) => q + 1)} className="w-8 h-8 flex items-center justify-center text-gray-500 hover:bg-gray-50 dark:hover:bg-gray-800">
+                  <button
+                    onClick={() => setQty((q) => Math.min(maxQty, q + 1))}
+                    disabled={qty >= maxQty}
+                    className="w-8 h-8 flex items-center justify-center text-gray-500 hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
+                  >
                     <Plus size={14} />
                   </button>
                 </div>
+                {qty >= maxQty && <span className="text-xs text-gray-400">Max {maxQty} per order</span>}
               </div>
 
               <div className="flex flex-col gap-3 mb-5">

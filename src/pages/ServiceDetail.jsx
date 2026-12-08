@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import {
   BadgeCheck, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Clock, Globe, Home,
@@ -12,6 +12,7 @@ import { servicePrice } from '../myStore/data/serviceFields';
 import { availableTimes, durationMinutes } from '../myStore/data/serviceBooking';
 import { bookingTime, localDate } from '../myStore/data/bookingHelpers';
 import influencerServiceService from '../services/influencerServiceService';
+import { createOrGetConversation } from '../services/chatService';
 import serviceBookingService from '../services/serviceBookingService';
 import addressService from '../services/addressService';
 import { fetchWallet } from '../store/walletSlice';
@@ -35,6 +36,8 @@ function BookingPage({ service }) {
   const fromServices = params.get('from') === 'services';
   const user = useSelector((state) => state.auth.userObject);
   const dispatch = useDispatch();
+  const navigate = useNavigate();
+  const [messageLoading, setMessageLoading] = useState(false);
   const [photo, setPhoto] = useState(0);
   const [failedImages, setFailedImages] = useState({});
   const [firstDate] = useState(() => {
@@ -74,6 +77,23 @@ function BookingPage({ service }) {
   const provider = service.provider || user?.name || user?.full_name || user?.username || 'Service provider';
   const providerAvatar = service.providerAvatar || (!service.provider ? user?.profile_picture || user?.avatar : null);
   const providerVerified = service.providerVerified ?? (!service.provider && !!user?.is_verified);
+  const providerId = service.seller?._id || service.seller?.id;
+
+  const openProviderChat = async () => {
+    if (messageLoading) return;
+    if (!providerId) { navigate('/messages'); return; }
+    setMessageLoading(true);
+    try {
+      const conversation = await createOrGetConversation(providerId);
+      if (conversation?._id) navigate(`/messages/${conversation._id}`, { state: { conversation } });
+      else navigate('/messages');
+    } catch (error) {
+      console.error('Failed to open conversation:', error);
+      navigate('/messages');
+    } finally {
+      setMessageLoading(false);
+    }
+  };
   const dates = Array.from({ length: 5 }, (_, index) => { const value = new Date(`${windowStart || firstDate}T12:00:00`); value.setDate(value.getDate() + index); return localDate(value); });
   const chosenDay = new Date(`${date}T12:00:00`);
   const today0 = new Date(); today0.setHours(0, 0, 0, 0);
@@ -283,7 +303,7 @@ function BookingPage({ service }) {
         <section className={`${panel} px-3 py-2.5 flex items-center gap-3`}>
           <span className="relative shrink-0"><span className="w-11 h-11 rounded-full overflow-hidden bg-pink-50 dark:bg-pink-900/20 flex items-center justify-center">{providerAvatar ? <img src={providerAvatar} alt={provider} className="w-full h-full object-cover" /> : <UserRound size={24} className="text-[#fa3f5e]" />}</span>{providerVerified && <BadgeCheck size={17} className="absolute -bottom-0.5 -right-0.5 text-[#fa3f5e] fill-white dark:fill-gray-900" />}</span>
           <div className="flex-1 min-w-0"><h2 className="text-sm font-bold text-gray-900 dark:text-white">Provided by {provider}</h2>{providerVerified && <p className="flex items-center gap-1 text-xs text-insta-purple mt-1"><BadgeCheck size={13} />Verified provider</p>}</div>
-          <Link to="/messages" className="flex items-center gap-2 rounded-lg border border-gray-200 dark:border-gray-700 px-3 py-2 text-sm font-semibold shadow-sm"><MessageCircle size={14} />Message</Link>
+          <button type="button" disabled={messageLoading} onClick={openProviderChat} className="flex items-center gap-2 rounded-lg border border-gray-200 dark:border-gray-700 px-3 py-2 text-sm font-semibold shadow-sm disabled:opacity-60"><MessageCircle size={14} />{messageLoading ? 'Opening...' : 'Message'}</button>
         </section>
         <details className={`${panel} p-4 group`}><summary className="flex items-center gap-3 cursor-pointer list-none text-sm font-semibold text-gray-900 dark:text-white"><ShieldCheck size={20} className="text-gray-500" /><span className="flex-1">Cancellation policy</span><ChevronRight size={17} className="group-open:rotate-90" /></summary><p className="text-sm leading-6 text-gray-500 mt-3">{service.cancellationPolicy || 'Contact the provider to confirm cancellation terms before booking.'}</p></details>
         {!canUseStoreLinks && service.hasVariants && service.subservices?.length > 0 && (

@@ -47,15 +47,25 @@ const CATEGORY_EMOJI = {
 // ── Interests Modal — toggle-grid picker with batch Save ───────────────────────
 export const InterestsModal = ({ isOpen, onClose, currentInterests = [], categories = AD_CATEGORIES_FALLBACK, onSave, saving }) => {
     const [selected, setSelected] = React.useState([]);
+    // 'All' is a UI convenience, not a real interest — it never lives in
+    // `selected` itself, and its own checked state is just derived from
+    // whether every real category is currently selected.
+    const realCategories = categories.filter((cat) => cat !== 'All');
+    const allSelected = realCategories.length > 0 && realCategories.every((cat) => selected.includes(cat));
 
     React.useEffect(() => {
-        if (isOpen) setSelected(currentInterests);
+        if (isOpen) setSelected(currentInterests.filter((cat) => cat !== 'All'));
     }, [isOpen, currentInterests]);
 
-    const toggle = (cat) =>
+    const toggle = (cat) => {
+        if (cat === 'All') {
+            setSelected(allSelected ? [] : [...realCategories]);
+            return;
+        }
         setSelected(prev =>
             prev.includes(cat) ? prev.filter(c => c !== cat) : [...prev, cat]
         );
+    };
 
     if (!isOpen) return null;
 
@@ -90,7 +100,7 @@ export const InterestsModal = ({ isOpen, onClose, currentInterests = [], categor
                 <div className="flex-1 overflow-y-auto px-4 py-4">
                     <div className="grid grid-cols-2 gap-2.5">
                         {categories.map(cat => {
-                            const active = selected.includes(cat);
+                            const active = cat === 'All' ? allSelected : selected.includes(cat);
                             return (
                                 <button key={cat} type="button" onClick={() => toggle(cat)}
                                     className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl border text-left transition-all duration-150 ${

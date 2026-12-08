@@ -26,6 +26,17 @@ const persistCartItems = (items) => {
   }
 };
 
+// Ceiling used when a cart item carries no usable stock info at all (e.g.
+// inventory tracking is off for that listing) — without this, qty could be
+// raised without limit (was reproducible by spamming the "+" button).
+const MAX_QTY_FALLBACK = 10;
+
+const capFor = (item) => {
+  const trackInventory = item.trackInventory !== false; // default true if unset
+  if (trackInventory && Number.isFinite(item.stockQuantity) && item.stockQuantity > 0) return item.stockQuantity;
+  return MAX_QTY_FALLBACK;
+};
+
 const cartSlice = createSlice({
   name: 'cart',
   initialState: {
@@ -40,11 +51,11 @@ const cartSlice = createSlice({
       const { id, qty = 1 } = action.payload;
       const existing = state.items.find((i) => i.id === id);
       if (existing) {
-        existing.qty += qty;
+        existing.qty = Math.min(existing.qty + qty, capFor(existing));
         existing.saved = false;
         existing.selected = true;
       } else {
-        state.items.push({ ...action.payload, qty });
+        state.items.push({ ...action.payload, qty: Math.min(qty, capFor(action.payload)) });
       }
       persistCartItems(state.items);
     },
@@ -54,7 +65,7 @@ const cartSlice = createSlice({
     },
     incrementQty: (state, action) => {
       const item = state.items.find((i) => i.id === action.payload);
-      if (item) item.qty += 1;
+      if (item) item.qty = Math.min(item.qty + 1, capFor(item));
       persistCartItems(state.items);
     },
     decrementQty: (state, action) => {

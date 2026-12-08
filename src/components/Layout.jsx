@@ -223,7 +223,7 @@ const Layout = () => {
     <div className={`flex min-h-screen bg-gray-50 dark:bg-black md:pb-0 ${isFullScreenPage ? 'pb-0' : 'pb-16'}`}>
       <Sidebar onOpenCreateModal={handleOpenCreateModal} />
 
-<div className="flex-1 min-h-screen md:ml-20">
+<div className="flex-1 min-w-0 min-h-screen md:ml-20">
         {showTopBar && <TopBar />}
 
         <div className={`

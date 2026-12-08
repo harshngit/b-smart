@@ -9,25 +9,31 @@ export const fetchWishlist = createAsyncThunk('wishlist/fetch', async (_, thunkA
   }
 });
 
-const wishlistArg = (value) => (
-  value && typeof value === 'object'
-    ? { productId: value.productId ?? value.id, product: value.product }
-    : { productId: value, product: null }
-);
+// Accepts either the old shape ({ productId, product }, product-only — kept
+// for any caller still using it) or the new { type, id, product }.
+const wishlistArg = (value) => {
+  if (value && typeof value === 'object' && 'type' in value) {
+    return { type: value.type, id: value.id, product: value.product || null };
+  }
+  if (value && typeof value === 'object') {
+    return { type: 'product', id: value.productId ?? value.id, product: value.product || null };
+  }
+  return { type: 'product', id: value, product: null };
+};
 
 export const addWishlistItem = createAsyncThunk('wishlist/addItem', async (value, thunkAPI) => {
-  const { productId } = wishlistArg(value);
+  const { type, id } = wishlistArg(value);
   try {
-    return await wishlistService.addItem(productId);
+    return await wishlistService.addItem(type, id);
   } catch (error) {
     return thunkAPI.rejectWithValue(error?.response?.data?.message || 'Could not add to wishlist.');
   }
 });
 
 export const removeWishlistItem = createAsyncThunk('wishlist/removeItem', async (value, thunkAPI) => {
-  const { productId } = wishlistArg(value);
+  const { type, id } = wishlistArg(value);
   try {
-    return await wishlistService.removeItem(productId);
+    return await wishlistService.removeItem(type, id);
   } catch (error) {
     return thunkAPI.rejectWithValue(error?.response?.data?.message || 'Could not remove from wishlist.');
   }
@@ -40,6 +46,8 @@ export const clearWishlist = createAsyncThunk('wishlist/clear', async (_, thunkA
     return thunkAPI.rejectWithValue(error?.response?.data?.message || 'Could not clear wishlist.');
   }
 });
+
+const matches = (item, type, id) => item.type === type && String(item.id) === String(id);
 
 const wishlistSlice = createSlice({
   name: 'wishlist',
@@ -71,29 +79,29 @@ const wishlistSlice = createSlice({
       .addCase(addWishlistItem.pending, (state, action) => {
         state.loading = true;
         state.error = '';
-        const { productId, product } = wishlistArg(action.meta.arg);
-        if (productId != null && !state.products.some((item) => String(item.id) === String(productId))) {
-          state.products.unshift({ ...(product || {}), id: productId, optimistic: true });
+        const { type, id, product } = wishlistArg(action.meta.arg);
+        if (id != null && !state.products.some((item) => matches(item, type, id))) {
+          state.products.unshift({ ...(product || {}), type, id, optimistic: true });
         }
       })
       .addCase(addWishlistItem.fulfilled, (state, action) => {
         state.loading = false;
         state.error = '';
-        const productId = action.payload?.productId;
-        const item = state.products.find((product) => String(product.id) === String(productId));
+        const { type, id } = action.payload || {};
+        const item = state.products.find((product) => matches(product, type, id));
         if (item) item.optimistic = false;
       })
       .addCase(addWishlistItem.rejected, (state, action) => {
         state.loading = false;
         state.error = action.payload || 'Wishlist update failed.';
-        const { productId } = wishlistArg(action.meta.arg);
-        state.products = state.products.filter((item) => String(item.id) !== String(productId));
+        const { type, id } = wishlistArg(action.meta.arg);
+        state.products = state.products.filter((item) => !matches(item, type, id));
       })
       .addCase(removeWishlistItem.pending, (state, action) => {
         state.loading = true;
         state.error = '';
-        const { productId } = wishlistArg(action.meta.arg);
-        state.products = state.products.filter((item) => String(item.id) !== String(productId));
+        const { type, id } = wishlistArg(action.meta.arg);
+        state.products = state.products.filter((item) => !matches(item, type, id));
       })
       .addCase(removeWishlistItem.fulfilled, (state) => {
         state.loading = false;
@@ -102,9 +110,9 @@ const wishlistSlice = createSlice({
       .addCase(removeWishlistItem.rejected, (state, action) => {
         state.loading = false;
         state.error = action.payload || 'Wishlist update failed.';
-        const { productId, product } = wishlistArg(action.meta.arg);
-        if (productId != null && product && !state.products.some((item) => String(item.id) === String(productId))) {
-          state.products.unshift({ ...product, id: productId });
+        const { type, id, product } = wishlistArg(action.meta.arg);
+        if (id != null && product && !state.products.some((item) => matches(item, type, id))) {
+          state.products.unshift({ ...product, type, id });
         }
       })
       .addCase(clearWishlist.pending, pending)

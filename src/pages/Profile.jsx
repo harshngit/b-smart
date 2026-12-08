@@ -273,6 +273,14 @@ const Profile = () => {
         userPosts;
     const profileTargetUserId = profileUser?._id || profileUser?.id || userId || '';
 
+    // The Interested star's "open" state was a single flag shared by every
+    // profile the component gets reused for (React Router keeps this same
+    // instance mounted across /profile/:id navigations) — clicking it "on"
+    // for one user left it looking "on" for the next profile visited too.
+    useEffect(() => {
+        setShowInterestsSection(false);
+    }, [profileTargetUserId]);
+
     // Lets PostDetailModal step to the next/previous post in whichever grid
     // it was opened from, instead of forcing a close-and-reopen per post.
     const selectedPostIndex = selectedPost
@@ -1966,10 +1974,12 @@ const Profile = () => {
                 {/* ── Column 1: profile info ────────────────────────────────── */}
                 <div className="w-[300px] shrink-0 overflow-y-auto pb-6 space-y-3 scrollbar-hide">
 
-                    {/* Identity card */}
-                    <div className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-2xl shadow-sm overflow-hidden">
+                    {/* Identity card — no overflow-hidden here: the "..." dropdown
+                        menu below needs to pop out past this card's edge, and the
+                        banner clips its own decorative circles independently. */}
+                    <div className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-2xl shadow-sm">
                         {/* Cover banner */}
-                        <div className="relative h-[90px] bg-gradient-to-br from-pink-100 via-rose-50 to-orange-100 dark:from-gray-800 dark:via-gray-900 dark:to-gray-800 overflow-hidden">
+                        <div className="relative h-[90px] rounded-t-2xl bg-gradient-to-br from-pink-100 via-rose-50 to-orange-100 dark:from-gray-800 dark:via-gray-900 dark:to-gray-800 overflow-hidden">
                             <div className="absolute -right-6 -top-8 w-28 h-28 rounded-full bg-white/40 dark:bg-white/5" />
                             <div className="absolute left-6 -bottom-4 w-16 h-16 rounded-full bg-white/30 dark:bg-white/5" />
                         </div>
