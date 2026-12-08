@@ -8,8 +8,7 @@ import api from '../lib/api';
 import PostCard from '../components/PostCard';
 import PostDetailModal from '../components/PostDetailModal';
 import AvatarCropModal from '../components/AvatarCropModal';
-import FollowersModal from '../components/FollowersModal';
-import FollowingModal from '../components/FollowingModal';
+import FollowListModal from '../components/FollowListModal';
 import HighlightsRail from '../components/HighlightsRail';
 import TweetDetailModal from '../components/TweetDetailModal';
 import PromoteDetailModal from '../components/PromoteDetailModal';
@@ -216,8 +215,11 @@ const Profile = () => {
     const [messageLoading, setMessageLoading] = useState(false);
     const [vendorInfo, setVendorInfo] = useState(null);
     const [rewardToast, setRewardToast] = useState(null);
-    const [followersModalOpen, setFollowersModalOpen] = useState(false);
-    const [followingModalOpen, setFollowingModalOpen] = useState(false);
+    // Followers / Following / Search People now live in one tabbed modal
+    // (FollowListModal) instead of three separate popups.
+    const [followListModalOpen, setFollowListModalOpen] = useState(false);
+    const [followListModalTab, setFollowListModalTab] = useState('followers');
+    const openFollowListModal = (tabKey) => { setFollowListModalTab(tabKey); setFollowListModalOpen(true); };
     const [showUserOptionsMenu, setShowUserOptionsMenu] = useState(false);
     const [showStoryViewer, setShowStoryViewer] = useState(false);
     const profileStory = useSelector((state) => state.story?.storyMap?.[profileUser?._id || profileUser?.id]);
@@ -270,6 +272,17 @@ const Profile = () => {
         activeTab === 'promote_reels' ? [] :
         userPosts;
     const profileTargetUserId = profileUser?._id || profileUser?.id || userId || '';
+
+    // Lets PostDetailModal step to the next/previous post in whichever grid
+    // it was opened from, instead of forcing a close-and-reopen per post.
+    const selectedPostIndex = selectedPost
+        ? displayedPosts.findIndex((p) => String(p._id || p.id) === String(selectedPost._id || selectedPost.id))
+        : -1;
+    const goToAdjacentPost = (delta) => {
+        if (selectedPostIndex === -1) return;
+        const nextIndex = selectedPostIndex + delta;
+        if (nextIndex >= 0 && nextIndex < displayedPosts.length) setSelectedPost(displayedPosts[nextIndex]);
+    };
 
     // Derived: is the profile private and content hidden from current user?
     const isProfilePrivate = Boolean(profileUser?.isPrivate);
@@ -1763,9 +1776,9 @@ const Profile = () => {
                                     const isFollowers = label === 'followers';
                                     const isFollowingStat = label === 'following';
                                     const handleClick = isFollowers
-                                        ? () => setFollowersModalOpen(true)
+                                        ? () => openFollowListModal('followers')
                                         : isFollowingStat
-                                            ? () => setFollowingModalOpen(true)
+                                            ? () => openFollowListModal('following')
                                             : undefined;
                                     const content = (
                                         <>
@@ -2026,11 +2039,11 @@ const Profile = () => {
                                     <span className="block font-bold text-gray-900 dark:text-white text-base">{isPrivacyBlocked ? '—' : fmt(profileUser.posts_count ?? userPosts.length)}</span>
                                     <span className="text-gray-500 dark:text-gray-400 text-xs">moments</span>
                                 </span>
-                                <button type="button" onClick={() => !isPrivacyBlocked && setFollowersModalOpen(true)} className="text-center hover:opacity-70 transition-opacity">
+                                <button type="button" onClick={() => !isPrivacyBlocked && openFollowListModal('followers')} className="text-center hover:opacity-70 transition-opacity">
                                     <span className="block font-bold text-gray-900 dark:text-white text-base">{isPrivacyBlocked ? '—' : fmt(profileUser.followers_count || 0)}</span>
                                     <span className="text-gray-500 dark:text-gray-400 text-xs">followers</span>
                                 </button>
-                                <button type="button" onClick={() => !isPrivacyBlocked && setFollowingModalOpen(true)} className="text-center hover:opacity-70 transition-opacity">
+                                <button type="button" onClick={() => !isPrivacyBlocked && openFollowListModal('following')} className="text-center hover:opacity-70 transition-opacity">
                                     <span className="block font-bold text-gray-900 dark:text-white text-base">{isPrivacyBlocked ? '—' : fmt(profileUser.following_count || 0)}</span>
                                     <span className="text-gray-500 dark:text-gray-400 text-xs">following</span>
                                 </button>
@@ -2220,6 +2233,8 @@ const Profile = () => {
                     const id = updated._id || updated.id;
                     setUserPosts((prev) => prev.map((p) => (p._id || p.id) === id ? { ...p, ...updated } : p));
                 }}
+                onNext={selectedPostIndex > -1 && selectedPostIndex < displayedPosts.length - 1 ? () => goToAdjacentPost(1) : undefined}
+                onPrevious={selectedPostIndex > 0 ? () => goToAdjacentPost(-1) : undefined}
             />
             <PostDetailModal isOpen={!!selectedAd} post={selectedAd} onClose={() => setSelectedAd(null)} />
             {selectedTweet && (
@@ -2259,17 +2274,12 @@ const Profile = () => {
                 currentAvatar={profileUser.avatar_url}
                 userName={profileUser.full_name || profileUser.username}
             />
-            <FollowersModal
-                isOpen={followersModalOpen}
-                onClose={() => setFollowersModalOpen(false)}
+            <FollowListModal
+                isOpen={followListModalOpen}
+                onClose={() => setFollowListModalOpen(false)}
                 userId={profileTargetUserId}
                 isOwnProfile={isOwnProfile}
-            />
-            <FollowingModal
-                isOpen={followingModalOpen}
-                onClose={() => setFollowingModalOpen(false)}
-                userId={profileTargetUserId}
-                isOwnProfile={isOwnProfile}
+                initialTab={followListModalTab}
             />
 
             {/* Story viewer */}

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, X } from 'lucide-react';
+import { ArrowLeft, Search, X } from 'lucide-react';
 import { useSelector } from 'react-redux';
 import {
   checkFollowStatus,
@@ -100,6 +100,7 @@ const Suggestions = () => {
   const { userObject } = useSelector(s => s.auth);
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [query, setQuery] = useState('');
 
   useEffect(() => {
     const fetchSuggestions = async () => {
@@ -125,6 +126,19 @@ const Suggestions = () => {
     fetchSuggestions();
   }, []);
 
+  // Client-side filter over the already-fetched suggestions — this page has
+  // no separate "search all users" endpoint, so it narrows the real list
+  // rather than fabricating a broader search.
+  const normalizedQuery = query.trim().toLowerCase();
+  const filteredUsers = normalizedQuery
+    ? users.filter((user) => {
+        const u = user.user || user;
+        const username = (u.username || u.name || '').toLowerCase();
+        const fullName = (u.full_name || u.name || '').toLowerCase();
+        return username.includes(normalizedQuery) || fullName.includes(normalizedQuery);
+      })
+    : users;
+
   return (
     <div className="min-h-screen bg-white dark:bg-black max-w-[1100px] mx-auto">
       {/* Header */}
@@ -133,6 +147,24 @@ const Suggestions = () => {
           <ArrowLeft size={24} />
         </button>
         <h1 className="text-xl font-bold text-gray-900 dark:text-white">Suggestions</h1>
+      </div>
+
+      <div className="max-w-2xl mx-auto px-4 pt-3">
+        <div className="flex items-center gap-2 rounded-xl bg-gray-100 dark:bg-gray-900 px-3 py-2.5">
+          <Search size={17} className="shrink-0 text-gray-400" />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search suggestions..."
+            className="w-full bg-transparent text-sm text-gray-900 dark:text-white placeholder:text-gray-400 outline-none"
+          />
+          {query && (
+            <button type="button" onClick={() => setQuery('')} className="shrink-0 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300">
+              <X size={15} />
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="max-w-2xl mx-auto py-2">
@@ -151,7 +183,7 @@ const Suggestions = () => {
           </div>
         ) : (
           <div className="divide-y divide-gray-50 dark:divide-gray-900">
-            {users.map((user, i) => {
+            {filteredUsers.map((user, i) => {
               const u = user.user || user;
               const userId = u._id || u.id;
               const username = u.username || u.name || 'User';
@@ -183,9 +215,9 @@ const Suggestions = () => {
                 </div>
               );
             })}
-            {users.length === 0 && (
+            {filteredUsers.length === 0 && (
               <div className="flex flex-col items-center justify-center py-20 text-gray-500">
-                <p>No suggestions available at the moment.</p>
+                <p>{normalizedQuery ? `No suggestions match "${query}".` : 'No suggestions available at the moment.'}</p>
               </div>
             )}
           </div>

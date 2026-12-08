@@ -407,7 +407,10 @@ const PromoteDetailModal = ({ promoteReel: initialItem, isOpen, onClose }) => {
   const [replyTo, setReplyTo] = useState(null);
   const [newComment, setNewComment] = useState('');
   const [loadingComments, setLoadingComments] = useState(false);
-  const [productsOpen, setProductsOpen] = useState(false);
+  // Open by default — a collapsed-by-default row was easy to miss entirely
+  // (reported as "products card is missing" when it was actually just hidden
+  // behind the toggle), and surfacing attached products is the whole point.
+  const [productsOpen, setProductsOpen] = useState(true);
   const [showOptions, setShowOptions] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);

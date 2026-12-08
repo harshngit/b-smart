@@ -1,15 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
-import { CheckCircle2, Heart, Star, BadgeCheck, ShoppingCart, Package, UserRound, Search, SlidersHorizontal, X, Sparkles, ArrowRight, LayoutGrid, List, ChevronLeft, ChevronRight, ChevronDown, Briefcase, Check, Clock, Video, MapPin, Store } from 'lucide-react';
+import { CheckCircle2, Heart, Star, BadgeCheck, ShoppingCart, Package, UserRound, Search, SlidersHorizontal, X, ArrowRight, LayoutGrid, List, ChevronLeft, ChevronRight, ChevronDown, Check, Clock, Video, MapPin, Store } from 'lucide-react';
 import { addItem } from '../store/cartSlice';
 import ServiceIcon from '../myStore/components/ServiceIcon';
 import { servicePrice } from '../myStore/data/serviceFields';
 import { getProfilePath } from '../utils/profilePath';
 import useMarketplaceWishlist from '../hooks/useMarketplaceWishlist';
 import { CATEGORY_STYLE } from '../data/marketplaceCategoryStyle';
-import { MARKETPLACE_BANNER_IMAGES } from '../data/marketplaceBannerImages';
-import MarketplaceBanner from '../components/MarketplaceBanner';
+import MarketplacePromoBanners from '../components/MarketplacePromoBanners';
+import { listPromoBanners } from '../services/marketplacePromoBannerService';
+import MarketplaceHeroCarousel from '../components/MarketplaceHeroCarousel';
+import { listHeroSlides } from '../services/marketplaceHeroSlideService';
 import { Dropdown } from '../components/productForm/ProductFormFields';
 import influencerProductService from '../services/influencerProductService';
 import influencerServiceService from '../services/influencerServiceService';
@@ -405,6 +407,9 @@ const Market = () => {
   const [servicesError, setServicesError] = useState('');
   const [filterOpen, setFilterOpen] = useState(false);
   const [categoryFilter, setCategoryFilter] = useState(() => searchParams.get('category') || 'All categories');
+  const [tagFilter, setTagFilter] = useState(() => searchParams.get('tag') || '');
+  const [promoBanners, setPromoBanners] = useState([]);
+  const [heroSlides, setHeroSlides] = useState([]);
   const [sortBy, setSortBy] = useState('Recommended');
   const [minPrice, setMinPrice] = useState('');
   const [maxPrice, setMaxPrice] = useState('');
@@ -435,6 +440,11 @@ const Market = () => {
         if (alive) setProductsLoading(false);
       });
     return () => { alive = false; };
+  }, []);
+
+  useEffect(() => {
+    listPromoBanners().then(setPromoBanners).catch(() => {});
+    listHeroSlides().then(setHeroSlides).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -486,6 +496,15 @@ const Market = () => {
   const listedServices = allServices.filter((item) => item.status === 'Published' && item.visible);
   const categories = ['All categories', ...new Set([...listedProducts, ...listedServices].map((item) => item.category).filter(Boolean))];
 
+  // Real hero-stat pills (count of actual Active/Published listings, and
+  // distinct sellers whose account is actually verified) — never fabricated
+  // numbers.
+  const verifiedCreatorsCount = new Set(
+    [...listedProducts, ...listedServices]
+      .filter((item) => item.seller?.is_verified)
+      .map((item) => String(item.seller?._id || item.seller?.id))
+  ).size;
+
   // Real per-category counts — drives the "Explore By Category" tiles below
   // instead of the fabricated sub-category numbers the Figma file had. Fully
   // dynamic: whatever categories sellers have actually listed under show up
@@ -528,6 +547,7 @@ const Market = () => {
   const min = minPrice === '' ? null : Number(minPrice);
   const max = maxPrice === '' ? null : Number(maxPrice);
   const matchesCategory = (item) => categoryFilter === 'All categories' || item.category === categoryFilter;
+  const matchesTag = (item) => !tagFilter || (item.tags || []).includes(tagFilter);
   const matchesPrice = (item) => {
     const price = Number(item.price || 0);
     return (min == null || price >= min) && (max == null || price <= max);
@@ -538,8 +558,8 @@ const Market = () => {
     if (sortBy === 'Top rated') return Number(b.rating || 0) - Number(a.rating || 0);
     return 0;
   });
-  const products = sortListings(listedProducts.filter((item) => matchesQuery(item.name, item.category, item.vendor, item.description) && matchesCategory(item) && matchesPrice(item)));
-  const services = sortListings(listedServices.filter((item) => matchesQuery(item.name, item.category, item.provider, item.description, ...((item.subservices || []).map((subservice) => subservice.name))) && matchesCategory(item) && matchesPrice(item)));
+  const products = sortListings(listedProducts.filter((item) => matchesQuery(item.name, item.category, item.vendor, item.description) && matchesCategory(item) && matchesTag(item) && matchesPrice(item)));
+  const services = sortListings(listedServices.filter((item) => matchesQuery(item.name, item.category, item.provider, item.description, ...((item.subservices || []).map((subservice) => subservice.name))) && matchesCategory(item) && matchesTag(item) && matchesPrice(item)));
   const showProducts = activeFilter === 'All' || activeFilter === 'Products';
   const showServices = activeFilter === 'All' || activeFilter === 'Services';
   const showPersons = activeFilter === 'All' || activeFilter === 'Persons';
@@ -572,6 +592,7 @@ const Market = () => {
   const activeFilters = [
     activeFilter !== 'All' ? { key: 'type', label: activeFilter, onRemove: () => applyActiveFilter('All') } : null,
     categoryFilter !== 'All categories' ? { key: 'category', label: categoryFilter, onRemove: () => applyCategoryFilter('All categories') } : null,
+    tagFilter ? { key: 'tag', label: tagFilter, onRemove: () => setTagFilter('') } : null,
     minPrice !== '' ? { key: 'min', label: `Min ₹${minPrice}`, onRemove: () => applyMinPrice('') } : null,
     maxPrice !== '' ? { key: 'max', label: `Max ₹${maxPrice}`, onRemove: () => applyMaxPrice('') } : null,
     sortBy !== 'Recommended' ? { key: 'sort', label: sortBy, onRemove: () => applySortBy('Recommended') } : null,
@@ -582,6 +603,7 @@ const Market = () => {
     applySortBy('Recommended');
     applyMinPrice('');
     applyMaxPrice('');
+    setTagFilter('');
   };
   const animateProductToCart = (sourceImage) => {
     const cartTarget = document.getElementById('marketplace-cart-icon');
@@ -649,34 +671,17 @@ const Market = () => {
           {wishlistPopup}
         </div>
       )}
-      {/* Hero banner */}
+      {/* Hero banner — admin-managed slides (bsmart_dashboard_dev's "Hero
+          Slides" page); background image + title + description per slide. */}
       <section className="relative mb-14">
-        <MarketplaceBanner images={MARKETPLACE_BANNER_IMAGES} className="px-6 py-10 sm:px-10 sm:py-12 shadow-lg">
-          <div className="max-w-xl">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-white backdrop-blur-sm">
-              <Sparkles size={12} /> Direct creator economy drop
-            </span>
-            <h1 className="mt-4 text-3xl sm:text-4xl font-extrabold leading-tight text-white">
-              Discover products &amp; services from creators
-            </h1>
-            <p className="mt-3 max-w-lg text-sm text-white/85">
-              Exclusive digital drops, masterclasses, physical merchandise, and 1-on-1 consultations directly from top creators.
-            </p>
-            <div className="mt-5 flex flex-wrap gap-2">
-              <span className="flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold text-white backdrop-blur-sm">
-                <Package size={12} /> {listedProducts.length}+ Products
-              </span>
-              <span className="flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold text-white backdrop-blur-sm">
-                <Briefcase size={12} /> {listedServices.length}+ Services
-              </span>
-              <span className="flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold text-white backdrop-blur-sm">
-                <CheckCircle2 size={12} /> Verified Creators
-              </span>
-            </div>
-          </div>
-        </MarketplaceBanner>
+        <MarketplaceHeroCarousel
+          slides={heroSlides}
+          productsCount={listedProducts.length}
+          servicesCount={listedServices.length}
+          verifiedCreatorsCount={verifiedCreatorsCount}
+        />
 
-        <div className="absolute inset-x-4 sm:inset-x-10 -bottom-7 z-20">
+        <div className="absolute inset-x-4 bottom-0 z-20 translate-y-1/2 sm:left-10 sm:right-[320px]">
           <div className="flex items-center gap-1 rounded-full bg-white p-1.5 shadow-xl ring-1 ring-black/5">
             <Search size={17} className="ml-3 shrink-0 text-gray-400" />
             <input
@@ -697,6 +702,8 @@ const Market = () => {
           </div>
         </div>
       </section>
+
+      <MarketplacePromoBanners banners={promoBanners} />
 
       {/* Explore By Category — matches the Figma tile layout exactly (colored
           photo backdrop + pill button with chevron); counts are real,

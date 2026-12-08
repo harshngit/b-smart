@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import {
   Heart, MessageCircle, Send, Bookmark, MoreHorizontal,
   ChevronLeft, ChevronRight, X,
-  Volume2, VolumeX, UserPlus, UserCheck, ShoppingBag, Loader2, Pin
+  Volume2, VolumeX, UserPlus, UserCheck, ShoppingBag, Loader2, Pin, BarChart2
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useSelector } from 'react-redux';
@@ -1245,6 +1245,17 @@ const PostCard = ({ post, onCommentClick, onDelete, mediaMaxHeight }) => {
             {/* Follow — for non-owner posts/reels AND for ads */}
             {!isOwner && userId && userObject && (
               <FollowButton targetUserId={String(userId)} defaultFollowState={post.is_author_followed_by_me ? 'following' : 'not_following'} />
+            )}
+            {/* Insights — owner-only, same destination as the "View Insights"
+                option in the "…" menu, just one tap away from the feed. */}
+            {isOwner && !isAd && (
+              <button
+                onClick={() => navigate(`/post/${postId}/insights`)}
+                className="hover:opacity-60 transition-opacity"
+                aria-label="Insights"
+              >
+                <BarChart2 size={24} className="text-black dark:text-white" />
+              </button>
             )}
             {/* Save */}
             {!isTweet && (

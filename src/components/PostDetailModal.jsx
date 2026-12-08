@@ -498,7 +498,7 @@ const ModalMediaPanel = ({ post, isAd }) => {
 };
 
 // ── Main Modal Component ───────────────────────────────────────────────────────
-const PostDetailModal = ({ post: initialPost, isOpen, onClose, onPostUpdated }) => {
+const PostDetailModal = ({ post: initialPost, isOpen, onClose, onPostUpdated, onNext, onPrevious }) => {
   const { userObject } = useSelector(s => s.auth);
   const navigate = useNavigate();
   const [post, setPost] = useState(initialPost);
@@ -661,6 +661,22 @@ const PostDetailModal = ({ post: initialPost, isOpen, onClose, onPostUpdated }) 
     window.addEventListener('bsmart:post-state', handler);
     return () => window.removeEventListener('bsmart:post-state', handler);
   }, [postId]);
+
+  // Keyboard navigation between posts — Left/Up = previous, Right/Down = next,
+  // Escape = close. Ignored while typing in the comment box or anywhere else
+  // text is being entered, so arrow keys still work normally there.
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const handler = (e) => {
+      const tag = document.activeElement?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || document.activeElement?.isContentEditable) return;
+      if (e.key === 'Escape') { onClose?.(); return; }
+      if ((e.key === 'ArrowLeft' || e.key === 'ArrowUp') && onPrevious) { e.preventDefault(); onPrevious(); return; }
+      if ((e.key === 'ArrowRight' || e.key === 'ArrowDown') && onNext) { e.preventDefault(); onNext(); }
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, [isOpen, onClose, onNext, onPrevious]);
 
   const handlePostComment = async (e) => {
     e?.preventDefault();
@@ -875,6 +891,28 @@ const PostDetailModal = ({ post: initialPost, isOpen, onClose, onPostUpdated }) 
       <button onClick={onClose} className="absolute top-4 right-4 text-white hover:opacity-75 z-[60]">
         <X size={24} />
       </button>
+
+      {/* Move to the previous/next post in the grid this modal was opened
+          from — no need to close and reopen. Keyboard equivalents (arrow
+          keys) are wired up in the effect above. */}
+      {onPrevious && (
+        <button
+          onClick={onPrevious}
+          aria-label="Previous post"
+          className="absolute left-2 md:left-4 top-1/2 -translate-y-1/2 z-[60] flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-gray-800 shadow-lg hover:bg-white transition-colors"
+        >
+          <ChevronLeft size={22} />
+        </button>
+      )}
+      {onNext && (
+        <button
+          onClick={onNext}
+          aria-label="Next post"
+          className="absolute right-2 md:right-4 top-1/2 -translate-y-1/2 z-[60] flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-gray-800 shadow-lg hover:bg-white transition-colors"
+        >
+          <ChevronRight size={22} />
+        </button>
+      )}
 
       <div className="bg-white dark:bg-black max-w-[90vw] md:max-w-[1200px] w-full max-h-[90vh] h-full md:h-[85vh] flex flex-col md:flex-row overflow-hidden rounded-md md:rounded-r-xl animate-in fade-in zoom-in duration-200">
 
