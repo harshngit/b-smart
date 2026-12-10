@@ -9,6 +9,7 @@ import { addItem } from '../store/cartSlice';
 import { CATEGORY_STYLE } from '../data/marketplaceCategoryStyle';
 import useMarketplaceWishlist from '../hooks/useMarketplaceWishlist';
 import influencerProductService from '../services/influencerProductService';
+import { swatchHexFor, displayColorName } from '../utils/colorNames';
 import { ProductCard } from './Market';
 
 const AccordionRow = ({ title, children, defaultOpen = false }) => {
@@ -70,13 +71,22 @@ const ProductDetail = () => {
   const [apiProductPool, setApiProductPool] = useState([]);
   const currentApiProduct = apiProduct && String(apiProduct.id) === String(productId) ? apiProduct : null;
   const product = currentApiProduct || fallbackProduct;
-  // Mirrors cartSlice's capFor() — a sane ceiling (10) when the listing has
-  // no usable stock/tracking info, otherwise capped to actual stock.
-  const maxQty = (product?.trackInventory !== false && Number.isFinite(product?.stockQuantity) && product.stockQuantity > 0)
-    ? product.stockQuantity
+  const hasVariants = (product?.variants || []).filter((v) => v.value).length > 0;
+  const [selectedVariantId, setSelectedVariantId] = useState(null);
+  const [selectedDependentValue, setSelectedDependentValue] = useState('');
+  const activeVariants = (product?.variants || []).filter((v) => v.value);
+  const selectedVariantRow = activeVariants.find((v) => v.id === selectedVariantId)
+    || activeVariants.find((v) => v.isDefault)
+    || activeVariants[0]
+    || null;
+  // Mirrors cartSlice's capFor() — a sane ceiling (10) when the listing (or
+  // the selected variant row, when this product has variants) carries no
+  // usable stock/tracking info, otherwise capped to actual stock.
+  const stockSource = hasVariants ? selectedVariantRow : product;
+  const maxQty = (product?.trackInventory !== false && Number.isFinite(Number(stockSource?.stock ?? stockSource?.stockQuantity)) && Number(stockSource?.stock ?? stockSource?.stockQuantity) > 0)
+    ? Number(stockSource.stock ?? stockSource.stockQuantity)
     : 10;
   const [qty, setQty] = useState(1);
-  const [selectedVariant, setSelectedVariant] = useState(0);
   const [adding, setAdding] = useState(false);
   const favorite = isSaved('product', productId);
   
@@ -85,7 +95,15 @@ const ProductDetail = () => {
 
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+    setSelectedVariantId(null);
   }, [productId]);
+
+  // Whenever the selected row changes (or variants first load), default to
+  // its first available dependent value (e.g. first Size for this Color).
+  useEffect(() => {
+    setSelectedDependentValue(selectedVariantRow?.dependentValues?.[0] || '');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedVariantRow?.id]);
 
   useEffect(() => {
     let alive = true;
@@ -163,9 +181,14 @@ const ProductDetail = () => {
       images: product.images || [],
       image: product.images?.[0],
       qty,
-      stockQuantity: product.stockQuantity,
+      stockQuantity: hasVariants ? Number(selectedVariantRow?.stock) || 0 : product.stockQuantity,
       trackInventory: product.trackInventory,
-      variant: product.variants?.[selectedVariant] ? { color: product.variants[selectedVariant].color, size: product.variants[selectedVariant].size || 'One Size' } : undefined,
+      variant: selectedVariantRow ? {
+        variant_type: selectedVariantRow.variantType,
+        value: selectedVariantRow.value,
+        dependent_type: selectedVariantRow.dependentType || '',
+        dependent_value: selectedDependentValue || '',
+      } : undefined,
       storeName: product.vendor,
       storeAvatar: product.seller?.avatar_url,
       storeType: 'Influencer Store',
@@ -329,27 +352,51 @@ const ProductDetail = () => {
             </div>
           ) : (
             <>
-              {product.variants?.length > 0 && (
-                <div className="mb-5">
-                  <p className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Select Variant</p>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    {product.variants.map((variant, index) => (
-                      <button
-                        key={variant.id || index}
-                        type="button"
-                        onClick={() => setSelectedVariant(index)}
-                        className={`flex items-center gap-2.5 text-left rounded-xl border-2 p-3 transition-colors ${selectedVariant === index ? 'border-[#fa3f5e] bg-pink-50/50 dark:bg-pink-900/10' : 'border-gray-100 dark:border-gray-800'}`}
-                      >
-                        {variant.image && (
-                          <img src={variant.image} alt="" className="h-10 w-10 shrink-0 rounded-lg object-cover" />
-                        )}
-                        <div className="min-w-0">
-                          <p className="text-sm font-bold text-gray-900 dark:text-white">{[variant.color, variant.size].filter(Boolean).join(' / ') || `Option ${index + 1}`}</p>
-                          {variant.price && <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">₹{Number(variant.price).toFixed(2)}</p>}
-                        </div>
-                      </button>
-                    ))}
+              {hasVariants && (
+                <div className="mb-5 space-y-4">
+                  <div>
+                    <p className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">{activeVariants[0]?.variantType || 'Select Variant'}</p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      {activeVariants.map((variant) => (
+                        <button
+                          key={variant.id}
+                          type="button"
+                          onClick={() => setSelectedVariantId(variant.id)}
+                          className={`flex items-center gap-2.5 text-left rounded-xl border-2 p-3 transition-colors ${selectedVariantRow?.id === variant.id ? 'border-[#fa3f5e] bg-pink-50/50 dark:bg-pink-900/10' : 'border-gray-100 dark:border-gray-800'}`}
+                        >
+                          {variant.image && (
+                            <img src={variant.image} alt="" className="h-10 w-10 shrink-0 rounded-lg object-cover" />
+                          )}
+                          {!variant.image && variant.variantType === 'Color' && (
+                            <span className="h-6 w-6 shrink-0 rounded-full border border-black/10" style={{ backgroundColor: swatchHexFor(variant.value) }} />
+                          )}
+                          <div className="min-w-0">
+                            <p className="text-sm font-bold text-gray-900 dark:text-white">{variant.variantType === 'Color' ? displayColorName(variant.value) : variant.value}</p>
+                            {variant.price && <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">₹{Number(variant.price).toFixed(2)}</p>}
+                          </div>
+                        </button>
+                      ))}
+                    </div>
                   </div>
+
+                  {selectedVariantRow?.dependentType && selectedVariantRow.dependentValues?.length > 0 && (
+                    <div>
+                      <p className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">{selectedVariantRow.dependentType}</p>
+                      <div className="flex flex-wrap gap-2">
+                        {selectedVariantRow.dependentValues.map((dv) => (
+                          <button
+                            key={dv}
+                            type="button"
+                            onClick={() => setSelectedDependentValue(dv)}
+                            className={`flex items-center gap-1.5 rounded-full border-2 px-4 py-2 text-sm font-semibold transition-colors ${selectedDependentValue === dv ? 'border-[#fa3f5e] bg-pink-50/50 text-[#fa3f5e] dark:bg-pink-900/10' : 'border-gray-100 text-gray-700 dark:border-gray-800 dark:text-gray-300'}`}
+                          >
+                            {selectedVariantRow.dependentType === 'Color' && <span className="h-3.5 w-3.5 rounded-full border border-black/10 flex-shrink-0" style={{ backgroundColor: swatchHexFor(dv) }} />}
+                            {selectedVariantRow.dependentType === 'Color' ? displayColorName(dv) : dv}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
 

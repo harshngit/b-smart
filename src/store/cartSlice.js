@@ -1,4 +1,16 @@
 import { createSlice } from '@reduxjs/toolkit';
+import { variantKey } from '../utils/variantLabel';
+
+// A product with no variant keeps `id === productId` exactly as before (the
+// vast majority of products), so every existing consumer that assumes that
+// (order creation, catalog lookups, product links) is untouched. Only when
+// a variant is actually present does the line get its own composite id —
+// otherwise two different variants of the same product (e.g. Red/M and
+// Blue/L) would silently merge into one cart line, overwriting each other.
+const lineIdFor = (productId, variant) => {
+  const sig = variantKey(variant);
+  return sig ? `${productId}::${sig}` : String(productId);
+};
 
 const CART_STORAGE_KEY = 'cart_items';
 
@@ -48,14 +60,15 @@ const cartSlice = createSlice({
       persistCartItems(state.items);
     },
     addItem: (state, action) => {
-      const { id, qty = 1 } = action.payload;
-      const existing = state.items.find((i) => i.id === id);
+      const { id, productId, qty = 1, variant } = action.payload;
+      const lineId = lineIdFor(productId || id, variant);
+      const existing = state.items.find((i) => i.id === lineId);
       if (existing) {
         existing.qty = Math.min(existing.qty + qty, capFor(existing));
         existing.saved = false;
         existing.selected = true;
       } else {
-        state.items.push({ ...action.payload, qty: Math.min(qty, capFor(action.payload)) });
+        state.items.push({ ...action.payload, id: lineId, productId: productId || id, qty: Math.min(qty, capFor(action.payload)) });
       }
       persistCartItems(state.items);
     },

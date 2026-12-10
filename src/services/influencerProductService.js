@@ -80,13 +80,21 @@ export const normalizeInfluencerProduct = (product = {}) => {
     useStoreReturnPolicy: product.use_store_return_policy ?? true,
     warranty: product.warranty || 'None',
     highlights: product.key_highlights || product.highlights || [],
+    // One row per primary value (e.g. "Color: Red"), optionally with a
+    // dependent axis (e.g. "Size") whose available values for this row live
+    // in dependentValues — see src/data/variantTypes.js for the master list
+    // of variant types this is built from.
     variants: (product.variants || []).map((variant, index) => ({
       id: variant.id || variant._id || `${id || 'variant'}-${index}`,
-      color: variant.color || '#8B5E3C',
-      size: variant.size || '',
+      variantType: variant.variant_type || '',
+      value: variant.value || '',
+      dependentType: variant.dependent_type || '',
+      dependentValues: Array.isArray(variant.dependent_values) ? variant.dependent_values : [],
       stock: String(variant.stock_quantity ?? variant.stock ?? ''),
       price: String(variant.price ?? ''),
       image: variant.image ? resolveProductImageUrl(variant.image) : '',
+      isDefault: Boolean(variant.is_default),
+      isActive: variant.is_active !== false,
     })),
     rating: Number(product.rating ?? 0),
     reviews: Number(product.reviews ?? product.reviews_count ?? 0),
@@ -112,15 +120,19 @@ export const productFormToApiPayload = ({ form, highlights, variants, images, st
   track_inventory: Boolean(form.trackInventory),
   status: apiStatus(status),
   variants: variants
-    .filter((variant) => variant.color || variant.size || variant.stock || variant.price)
-    .map((variant) => ({
-      color: variant.color,
-      size: variant.size || 'One Size',
+    .filter((variant) => variant.value)
+    .map((variant, index) => ({
+      variant_type: variant.variantType,
+      value: variant.value,
+      dependent_type: variant.dependentType || '',
+      dependent_values: Array.isArray(variant.dependentValues) ? variant.dependentValues : [],
       stock_quantity: Number(variant.stock) || 0,
       price: Number(variant.price) || Number(form.sellingPrice) || 0,
       // Expected to already be prepared via prepareVariantImages (file ->
       // {fileName}) before this is called — see AddProduct/EditProduct's submit().
       image: variant.image?.fileName ? { fileName: variant.image.fileName } : null,
+      is_default: variant.isDefault ?? index === 0,
+      is_active: variant.isActive !== false,
     })),
   package_weight: Number(form.packageWeight) || 0,
   weight_unit: form.weightUnit || 'kg',

@@ -17,7 +17,10 @@ const PAGE_SIZE = 8;
 
 export default function CategoryPage() {
   const { categoryName } = useParams();
-  const category = decodeURIComponent(categoryName || '');
+  // React Router's useParams() already decodes the path segment once —
+  // decoding again throws "URI malformed" for a category name containing a
+  // literal "%" or similar (same bug as TagPage.jsx).
+  const category = categoryName || '';
   const { isSaved, toggle } = useMarketplaceWishlist();
 
   const [apiProducts, setApiProducts] = useState([]);

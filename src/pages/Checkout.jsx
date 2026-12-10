@@ -267,11 +267,11 @@ export default function Checkout() {
       buyerId: String(user?._id || user?.id || ''),
       apiOrderId: apiOrder?._id || apiOrder?.id || apiOrder?.order_id || '',
       customer,
-      productId: items[0].id,
+      productId: items[0].productId || items[0].id,
       product: items[0].name,
       qty: items.reduce((sum, item) => sum + item.qty, 0),
       items: items.map((item) => ({
-        productId: item.id,
+        productId: item.productId || item.id,
         name: item.name,
         quantity: item.qty,
         unitPrice: item.price,
@@ -404,7 +404,7 @@ export default function Checkout() {
     <div className="divide-y divide-gray-100 dark:divide-gray-800">
       {items.map((item) => (
         <div key={item.id} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
-          <ProductImage item={{ ...products.find((product) => product.id === item.id), ...item }} />
+          <ProductImage item={{ ...products.find((product) => product.id === (item.productId || item.id)), ...item }} />
           <div className="min-w-0 flex-1">
             <p className="text-xs font-medium text-gray-900 dark:text-white break-words">{item.name}</p>
             <p className="text-xs text-gray-400 mt-1">Qty: {item.qty}</p>
@@ -426,7 +426,7 @@ export default function Checkout() {
   );
 
   const successItems = confirmedOrder?.items?.length ? confirmedOrder.items : items.map((item) => ({
-    productId: item.id,
+    productId: item.productId || item.id,
     name: item.name,
     quantity: item.qty,
     unitPrice: item.price,

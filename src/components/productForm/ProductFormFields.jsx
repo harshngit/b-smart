@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom';
 import { useFloating, autoUpdate, offset, flip, shift } from '@floating-ui/react-dom';
 import { HexColorPicker } from 'react-colorful';
 import { ChevronDown, ChevronUp, ImagePlus, GripVertical, X, Plus, Check, Clock } from 'lucide-react';
+import { CUSTOM_VALUE, getAllVariantTypeNames, getRecommendedVariantTypes, getVariantType } from '../../data/variantTypes';
+import { swatchHexFor, displayColorName, isHexColor } from '../../utils/colorNames';
 
 // CATEGORIES used to be hardcoded here — it's now fetched live from
 // GET /marketplace-categories?type=product (see marketplaceCategoryService.js)
@@ -360,15 +362,377 @@ export const HighlightsList = ({ items, onChange, max = MAX_HIGHLIGHTS, placehol
   );
 };
 
-// ─── Variants — color + size definition (Product Details section) ─────────────
-export const emptyVariant = () => ({
+// ─── Variants — generic variant-type system (Product Details section) ─────────
+// One row per primary value (e.g. "Color: Red"), optionally with a dependent
+// axis (e.g. "Size") whose available values for THAT row live in
+// dependentValues. Stock/price apply per row (every dependent value under a
+// row shares the row's stock/price) — see src/data/variantTypes.js for the
+// master list of the 70 variant types this picks from, and docs/ for the
+// full design writeup.
+export const emptyVariantRow = (value, dependentValues = [], index = 0) => ({
   id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
-  color: SWATCHES[0].hex,
-  size: '',
+  value,
+  dependentValues,
   stock: '',
   price: '',
   image: null,
+  isDefault: index === 0,
+  isActive: true,
 });
+
+// A wrap-grid of checkboxes for one variant type's values — handles the
+// "Custom" entry specially: checking it reveals a text field, and typed
+// values get pushed into `selected` as their own chip rather than storing
+// the literal word "Custom". For the Color type (`isColor`), preset chips
+// get a swatch dot and "Custom" is replaced with the ColorPicker — a seller
+// picks an exact shade instead of typing a color name, and the chip stores
+// its hex (variantLabel.js resolves that hex back to a readable name
+// wherever it's displayed, so a buyer never sees raw hex text).
+const VariantValueChecklist = ({ values, selected, onChange, isColor = false }) => {
+  const [customText, setCustomText] = useState('');
+  const [customHex, setCustomHex] = useState('#8B5E3C');
+  const chipValues = isColor ? values.filter((v) => v !== CUSTOM_VALUE) : values;
+  const customValues = selected.filter((v) => !values.includes(v) || v === CUSTOM_VALUE).filter((v) => v !== CUSTOM_VALUE);
+  const toggle = (value) => {
+    if (value === CUSTOM_VALUE) return; // handled via the text field/color picker instead
+    onChange(selected.includes(value) ? selected.filter((v) => v !== value) : [...selected, value]);
+  };
+  const addCustomText = () => {
+    const trimmed = customText.trim();
+    if (!trimmed || selected.includes(trimmed)) return;
+    onChange([...selected, trimmed]);
+    setCustomText('');
+  };
+  const addCustomColor = () => {
+    if (!customHex || selected.includes(customHex)) return;
+    onChange([...selected, customHex]);
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {chipValues.map((value) => (
+        <button
+          key={value}
+          type="button"
+          onClick={() => (value === CUSTOM_VALUE ? document.getElementById(`custom-value-input-${values.join('')}`)?.focus() : toggle(value))}
+          className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${
+            selected.includes(value) ? 'border-[#fa3f5e] bg-[#fa3f5e] text-white' : 'border-gray-200 bg-white text-gray-600 hover:border-[#fa3f5e] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300'
+          }`}
+        >
+          {isColor && <span className="h-3 w-3 rounded-full border border-black/10 flex-shrink-0" style={{ backgroundColor: swatchHexFor(value) }} />}
+          {value}
+        </button>
+      ))}
+      {customValues.map((value) => (
+        <span key={value} title={isColor && isHexColor(value) ? value : undefined} className="flex items-center gap-1.5 rounded-full border border-[#fa3f5e] bg-[#fa3f5e] px-3 py-1.5 text-xs font-semibold text-white">
+          {isColor && <span className="h-3 w-3 rounded-full border border-white/40 flex-shrink-0" style={{ backgroundColor: swatchHexFor(value) }} />}
+          {isColor ? displayColorName(value) : value}
+          <button type="button" onClick={() => onChange(selected.filter((v) => v !== value))} aria-label={`Remove ${value}`}><X size={11} /></button>
+        </span>
+      ))}
+      {isColor ? (
+        <span className="flex items-center gap-1.5">
+          <ColorPicker value={customHex} onChange={setCustomHex} />
+          <button type="button" onClick={addCustomColor} className="flex h-9 items-center gap-1 rounded-full border border-gray-200 px-2.5 text-xs font-semibold text-gray-500 hover:border-[#fa3f5e] hover:text-[#fa3f5e] dark:border-gray-700">
+            <Plus size={13} /> Add color
+          </button>
+        </span>
+      ) : values.includes(CUSTOM_VALUE) && (
+        <span className="flex items-center gap-1">
+          <input
+            id={`custom-value-input-${values.join('')}`}
+            value={customText}
+            onChange={(e) => setCustomText(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addCustomText(); } }}
+            placeholder="Type a value..."
+            className="h-8 w-32 rounded-full border border-gray-200 bg-white px-3 text-xs focus:outline-none focus:border-[#fa3f5e] dark:border-gray-700 dark:bg-gray-900 dark:text-white"
+          />
+          <button type="button" onClick={addCustomText} className="flex h-8 w-8 items-center justify-center rounded-full border border-gray-200 text-gray-500 hover:border-[#fa3f5e] hover:text-[#fa3f5e] dark:border-gray-700"><Plus size={13} /></button>
+        </span>
+      )}
+    </div>
+  );
+};
+
+// A proper custom-styled dropdown for picking a variant type (reuses the
+// same click-to-open pattern as `Dropdown` above, instead of a native
+// browser <select> — which renders as an ugly, inconsistent full-height
+// list box on some systems and doesn't match the rest of this form's
+// styling). The options panel renders through a portal into document.body
+// (same fix as ColorPicker above) — otherwise it gets clipped by
+// SectionCard's `overflow-hidden` whenever it opens near the bottom of a
+// section. Defaults to a category-filtered shortlist with a "Show all
+// variant types" escape hatch so a seller is never blocked if their
+// category doesn't have a good mapping yet.
+const VariantTypeDropdown = ({ category, value, onChange, exclude = [], placeholder }) => {
+  const [open, setOpen] = useState(false);
+  const [showAll, setShowAll] = useState(false);
+  const [width, setWidth] = useState(0);
+  const panelRef = useRef(null);
+
+  const { refs, floatingStyles } = useFloating({
+    open,
+    onOpenChange: setOpen,
+    placement: 'bottom-start',
+    whileElementsMounted: autoUpdate,
+    middleware: [offset(4), flip(), shift({ padding: 8 })],
+  });
+
+  useEffect(() => {
+    if (open && refs.reference.current) setWidth(refs.reference.current.offsetWidth);
+  }, [open, refs.reference]);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const handler = (e) => {
+      if (refs.reference.current?.contains?.(e.target)) return;
+      if (panelRef.current?.contains(e.target)) return;
+      setOpen(false);
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, [open, refs.reference]);
+
+  const options = (showAll ? getAllVariantTypeNames() : getRecommendedVariantTypes(category)).filter((name) => !exclude.includes(name));
+
+  return (
+    <div>
+      <button
+        ref={refs.setReference}
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        className={`w-full flex items-center justify-between px-3.5 py-2.5 bg-white dark:bg-gray-900 border rounded-lg text-sm text-left transition-all ${
+          open ? 'border-[#fa3f5e] ring-2 ring-[#fa3f5e]/20' : 'border-gray-200 dark:border-gray-800'
+        }`}
+      >
+        <span className={value ? 'text-gray-900 dark:text-white truncate' : 'text-gray-400 truncate'}>{value || placeholder || 'Select a variant type...'}</span>
+        <ChevronDown size={16} className={`text-gray-400 transition-transform flex-shrink-0 ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {open && createPortal(
+        <div
+          ref={(node) => { refs.setFloating(node); panelRef.current = node; }}
+          style={{ ...floatingStyles, width }}
+          className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-lg shadow-xl z-50 overflow-hidden max-h-56 overflow-y-auto"
+        >
+          {options.map((opt) => (
+            <button
+              key={opt}
+              type="button"
+              onClick={() => { onChange(opt); setOpen(false); }}
+              className={`w-full text-left px-3.5 py-2.5 text-sm transition-colors hover:bg-gray-50 dark:hover:bg-gray-800 ${
+                value === opt ? 'text-[#fa3f5e] font-semibold bg-pink-50 dark:bg-gray-800' : 'text-gray-700 dark:text-gray-200'
+              }`}
+            >
+              {opt}
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={(e) => { e.stopPropagation(); setShowAll((s) => !s); }}
+            className="w-full border-t border-gray-100 dark:border-gray-800 px-3.5 py-2 text-left text-[11px] font-semibold text-[#fa3f5e] hover:bg-gray-50 dark:hover:bg-gray-800"
+          >
+            {showAll ? 'Show recommended types only' : 'Show all variant types'}
+          </button>
+        </div>,
+        document.body
+      )}
+    </div>
+  );
+};
+
+// A numbered step heading — matches the rest of the app's Stepper/SectionCard
+// visual language, so building variants reads as a short guided sequence
+// instead of one dense wall of controls.
+const VariantStep = ({ number, title, hint, children }) => (
+  <div>
+    <div className="flex items-center gap-2 mb-2">
+      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#fa3f5e] text-xs font-bold text-white">{number}</span>
+      <p className="text-sm font-bold text-gray-900 dark:text-white">{title}</p>
+      {hint && <span className="text-xs font-normal text-gray-400">{hint}</span>}
+    </div>
+    <div className="ml-8">{children}</div>
+  </div>
+);
+
+export const VariantBuilder = ({ category, variants, onChange }) => {
+  const enabled = variants.length > 0;
+  const [variantType, setVariantType] = useState(() => variants[0]?.variantType || '');
+  const [selectedValues, setSelectedValues] = useState(() => [...new Set(variants.map((v) => v.value).filter(Boolean))]);
+  const [wantsDependent, setWantsDependent] = useState(() => Boolean(variants[0]?.dependentType));
+  const [dependentType, setDependentType] = useState(() => variants[0]?.dependentType || '');
+  const [selectedDependentValues, setSelectedDependentValues] = useState(() => [...new Set(variants.flatMap((v) => v.dependentValues || []))]);
+  const [combinationsByValue, setCombinationsByValue] = useState(() => Object.fromEntries(variants.map((v) => [v.value, v.dependentValues || []])));
+
+  const typeDef = variantType ? getVariantType(variantType) : null;
+  const dependentTypeDef = dependentType ? getVariantType(dependentType) : null;
+
+  const toggleEnabled = () => {
+    if (enabled) {
+      onChange([]);
+      setVariantType(''); setSelectedValues([]); setWantsDependent(false); setDependentType(''); setSelectedDependentValues([]); setCombinationsByValue({});
+    } else {
+      onChange([emptyVariantRow('')]);
+    }
+  };
+
+  const generateCombinations = () => {
+    const rows = selectedValues.map((value, index) => {
+      const existing = variants.find((v) => v.value === value);
+      return {
+        ...(existing || emptyVariantRow(value, [], index)),
+        value,
+        variantType,
+        dependentType: wantsDependent ? dependentType : '',
+        dependentValues: wantsDependent ? (combinationsByValue[value] || []) : [],
+      };
+    });
+    if (rows.length && !rows.some((r) => r.isDefault)) rows[0].isDefault = true;
+    onChange(rows);
+  };
+
+  const updateRow = (id, patch) => onChange(variants.map((v) => (v.id === id ? { ...v, ...patch } : v)));
+  const setDefaultRow = (id) => onChange(variants.map((v) => ({ ...v, isDefault: v.id === id })));
+  const removeRow = (id) => {
+    const row = variants.find((v) => v.id === id);
+    onChange(variants.filter((v) => v.id !== id));
+    if (row) {
+      setSelectedValues((vals) => vals.filter((v) => v !== row.value));
+      setCombinationsByValue((c) => { const next = { ...c }; delete next[row.value]; return next; });
+    }
+  };
+
+  const canGenerate = selectedValues.length > 0 && (!wantsDependent || selectedDependentValues.length > 0);
+
+  return (
+    <div>
+      <label className="flex cursor-pointer items-center justify-between rounded-lg border border-gray-200 px-3.5 py-2.5 dark:border-gray-800">
+        <span className={labelCls + ' mb-0'}>This product has multiple variants</span>
+        <input type="checkbox" checked={enabled} onChange={toggleEnabled} className="h-4 w-4 accent-[#fa3f5e]" />
+      </label>
+
+      {enabled && (
+        <div className="mt-3 space-y-5 rounded-lg border border-gray-200 p-4 dark:border-gray-800">
+          <VariantStep number={1} title="What varies?" hint="e.g. Color, Size, Material">
+            <VariantTypeDropdown category={category} value={variantType} onChange={(v) => { setVariantType(v); setSelectedValues([]); }} placeholder="Choose a variant type" />
+          </VariantStep>
+
+          {typeDef && (
+            <VariantStep number={2} title={`Which ${variantType.toLowerCase()}s do you offer?`} hint="tap to select, multiple allowed">
+              <VariantValueChecklist values={typeDef.values} selected={selectedValues} onChange={setSelectedValues} isColor={variantType === 'Color'} />
+            </VariantStep>
+          )}
+
+          {selectedValues.length > 0 && (
+            <VariantStep number={3} title="Does each one come in more than one option?" hint={`optional — e.g. each ${variantType} also comes in different Sizes`}>
+              <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300 mb-3">
+                <input
+                  type="checkbox"
+                  checked={wantsDependent}
+                  onChange={(e) => { setWantsDependent(e.target.checked); if (!e.target.checked) { setDependentType(''); setSelectedDependentValues([]); setCombinationsByValue({}); } }}
+                  className="h-4 w-4 accent-[#fa3f5e]"
+                />
+                Yes, add a second variant type
+              </label>
+              {wantsDependent && (
+                <VariantTypeDropdown category={category} value={dependentType} onChange={(v) => { setDependentType(v); setSelectedDependentValues([]); setCombinationsByValue({}); }} exclude={[variantType]} placeholder="Choose a second variant type" />
+              )}
+            </VariantStep>
+          )}
+
+          {wantsDependent && dependentTypeDef && (
+            <VariantStep number={4} title={`Which ${dependentType.toLowerCase()}s do you offer?`} hint="tap to select, multiple allowed">
+              <VariantValueChecklist values={dependentTypeDef.values} selected={selectedDependentValues} onChange={setSelectedDependentValues} isColor={dependentType === 'Color'} />
+            </VariantStep>
+          )}
+
+          {wantsDependent && dependentTypeDef && selectedDependentValues.length > 0 && (
+            <VariantStep number={5} title="Match them up" hint={`pick which ${dependentType.toLowerCase()} is available for each ${variantType.toLowerCase()}`}>
+              <div className="space-y-3">
+                {selectedValues.map((value) => (
+                  <div key={value} className="rounded-lg bg-gray-50 p-2.5 dark:bg-gray-900">
+                    <p className="mb-1.5 flex items-center gap-1.5 text-xs font-bold text-gray-700 dark:text-gray-300">
+                      {variantType === 'Color' && <span className="h-3 w-3 rounded-full border border-black/10 flex-shrink-0" style={{ backgroundColor: swatchHexFor(value) }} />}
+                      {variantType}: {variantType === 'Color' ? displayColorName(value) : value}
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {selectedDependentValues.map((dv) => {
+                        const checked = (combinationsByValue[value] || []).includes(dv);
+                        return (
+                          <label key={dv} className="flex items-center gap-1.5 rounded-full border border-gray-200 bg-white px-2.5 py-1 text-xs dark:border-gray-700 dark:bg-gray-800">
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={(e) => setCombinationsByValue((c) => ({
+                                ...c,
+                                [value]: e.target.checked ? [...(c[value] || []), dv] : (c[value] || []).filter((x) => x !== dv),
+                              }))}
+                              className="h-3.5 w-3.5 accent-[#fa3f5e]"
+                            />
+                            {dependentType === 'Color' && <span className="h-3 w-3 rounded-full border border-black/10 flex-shrink-0" style={{ backgroundColor: swatchHexFor(dv) }} />}
+                            {dependentType === 'Color' ? displayColorName(dv) : dv}
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </VariantStep>
+          )}
+
+          {canGenerate && (
+            <VariantStep number={wantsDependent ? 6 : 4} title="Set stock & price" hint="generates one row per option below to fill in">
+              <button type="button" onClick={generateCombinations} className="rounded-lg bg-gradient-to-r from-insta-purple via-insta-pink to-insta-orange px-4 py-2.5 text-sm font-bold text-white">
+                Generate Rows
+              </button>
+            </VariantStep>
+          )}
+
+          {variants.length > 0 && variants.some((v) => v.value) && (
+            <div className="overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-800">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="bg-gray-50 dark:bg-gray-900 text-left text-xs font-semibold text-gray-500 dark:text-gray-400">
+                    <th className="p-2.5">Default</th>
+                    <th className="p-2.5">Active</th>
+                    <th className="p-2.5">Image</th>
+                    <th className="p-2.5">{variantType || 'Value'}</th>
+                    {wantsDependent && dependentType && <th className="p-2.5">{dependentType}</th>}
+                    <th className="p-2.5">Stock</th>
+                    <th className="p-2.5">Price (₹)</th>
+                    <th className="p-2.5" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {variants.filter((v) => v.value).map((v) => (
+                    <tr key={v.id} className="border-t border-gray-100 dark:border-gray-800">
+                      <td className="p-2.5"><input type="radio" name="default-variant" checked={v.isDefault} onChange={() => setDefaultRow(v.id)} className="h-4 w-4 accent-[#fa3f5e]" /></td>
+                      <td className="p-2.5"><input type="checkbox" checked={v.isActive !== false} onChange={(e) => updateRow(v.id, { isActive: e.target.checked })} className="h-4 w-4 accent-[#fa3f5e]" /></td>
+                      <td className="p-2.5"><VariantImagePicker image={v.image} onChange={(image) => updateRow(v.id, { image })} label={`${v.value} image`} /></td>
+                      <td className="p-2.5 font-semibold text-gray-900 dark:text-white">
+                        <span className="flex items-center gap-1.5">
+                          {variantType === 'Color' && <span className="h-3 w-3 rounded-full border border-black/10 flex-shrink-0" style={{ backgroundColor: swatchHexFor(v.value) }} />}
+                          {variantType === 'Color' ? displayColorName(v.value) : v.value}
+                        </span>
+                      </td>
+                      {wantsDependent && dependentType && (
+                        <td className="p-2.5 min-w-[140px] text-xs text-gray-500 dark:text-gray-400">
+                          {(v.dependentValues || []).length ? (v.dependentValues || []).map((dv) => dependentType === 'Color' ? displayColorName(dv) : dv).join(', ') : '—'}
+                        </td>
+                      )}
+                      <td className="p-2.5 min-w-[90px]"><input type="number" min="0" value={v.stock} onChange={(e) => updateRow(v.id, { stock: e.target.value })} placeholder="0" className={inputCls} /></td>
+                      <td className="p-2.5 min-w-[100px]"><input type="number" min="0" step="1" value={v.price} onChange={(e) => updateRow(v.id, { price: e.target.value })} placeholder="0" className={inputCls} /></td>
+                      <td className="p-2.5"><button type="button" onClick={() => removeRow(v.id)} className="text-gray-400 hover:text-red-500"><X size={16} /></button></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};
 
 // Single-image picker for a variant row. Mirrors ServiceForm.jsx's
 // SubserviceImagePicker — {file, url} for a new upload, {url} for an
@@ -396,56 +760,6 @@ function VariantImagePicker({ image, onChange, label }) {
     </div>
   );
 }
-
-// ─── Variants pricing table (Price & Inventory section) ────────────────────────
-export const VariantsPricingTable = ({ variants, onChange, onRemove, onAdd }) => (
-  <div>
-    <label className={labelCls}>Variants (optional)</label>
-    <div className="overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-800">
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="bg-gray-50 dark:bg-gray-900 text-left text-xs font-semibold text-gray-500 dark:text-gray-400">
-            <th className="p-2.5">Image</th>
-            <th className="p-2.5">Color</th>
-            <th className="p-2.5">Size</th>
-            <th className="p-2.5">Stock Quantity</th>
-            <th className="p-2.5">Price (₹)</th>
-            <th className="p-2.5" />
-          </tr>
-        </thead>
-        <tbody>
-          {variants.map((v, index) => (
-              <tr key={v.id} className="border-t border-gray-100 dark:border-gray-800">
-                <td className="p-2.5">
-                  <VariantImagePicker image={v.image} onChange={(image) => onChange(v.id, { image })} label={`Variant ${index + 1} image`} />
-                </td>
-                <td className="p-2.5">
-                  <ColorPicker value={v.color} onChange={(color) => onChange(v.id, { color })} />
-                </td>
-                <td className="p-2.5 min-w-[110px]">
-                  <input value={v.size} onChange={(e) => onChange(v.id, { size: e.target.value })} placeholder="One Size" className={inputCls} />
-                </td>
-                <td className="p-2.5 min-w-[110px]">
-                  <input type="number" min="0" value={v.stock} onChange={(e) => onChange(v.id, { stock: e.target.value })} placeholder="0" className={inputCls} />
-                </td>
-                <td className="p-2.5 min-w-[110px]">
-                  <input type="number" min="0" step="1" value={v.price} onChange={(e) => onChange(v.id, { price: e.target.value })} placeholder="0" className={inputCls} />
-                </td>
-                <td className="p-2.5">
-                  <button type="button" onClick={() => onRemove(v.id)} className="text-gray-400 hover:text-red-500">
-                    <X size={16} />
-                  </button>
-                </td>
-              </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-    <button type="button" onClick={onAdd} className="flex items-center gap-1 text-xs font-semibold text-[#fa3f5e] hover:text-insta-purple mt-2">
-      <Plus size={13} /> Add Variant
-    </button>
-  </div>
-);
 
 // ─── Product image gallery: main preview + thumbnail strip ─────────────────────
 export const ImageGallery = ({ images, mainIndex, onSetMain, onAdd, onRemove, fileInputRef, onDrop, onDragOver, onDragLeave, isDragging, label = <>Product Images <Req /></> }) => (

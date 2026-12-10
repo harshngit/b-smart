@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Store, ChevronRight, ChevronLeft, Search, SlidersHorizontal, X, BadgeCheck, ShieldCheck, LayoutGrid, List } from 'lucide-react';
 import ServiceIcon from '../myStore/components/ServiceIcon';
 import { METHODS } from '../myStore/data/serviceFields';
@@ -10,12 +10,15 @@ import useMarketplaceWishlist from '../hooks/useMarketplaceWishlist';
 import influencerServiceService from '../services/influencerServiceService';
 import { ServiceCard } from './Market';
 import { Dropdown } from '../components/productForm/ProductFormFields';
+import TagsCheckboxFilter from '../components/TagsCheckboxFilter';
 
 const RATING_OPTIONS = ['Any rating', '3+', '4+', '4.5+'];
 const SORT_OPTIONS = ['Recommended', 'Price: Low to high', 'Price: High to low', 'Top rated'];
+const parseTagsParam = (value) => (value ? value.split(',').map((t) => t.trim()).filter(Boolean) : []);
 
 export default function ServicesPage() {
   const { isSaved, toggle } = useMarketplaceWishlist();
+  const [searchParams] = useSearchParams();
 
   const [services, setServices] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -25,6 +28,9 @@ export default function ServicesPage() {
   const [categoryFilter, setCategoryFilter] = useState('All');
   const [serviceCategories, setServiceCategories] = useState([]);
   useEffect(() => { listCategories('service').then((list) => setServiceCategories(list.map((c) => c.name))).catch(() => {}); }, []);
+  // Seeded from ?tags=Tag1,Tag2 — how a promo banner's "Explore" link lands
+  // here with its tag pre-filtered (see MarketplacePromoBanners.jsx).
+  const [tagsFilter, setTagsFilter] = useState(() => parseTagsParam(searchParams.get('tags')));
   const [methodFilter, setMethodFilter] = useState('All');
   const [sortBy, setSortBy] = useState('Recommended');
   const [minRating, setMinRating] = useState('Any rating');
@@ -39,6 +45,14 @@ export default function ServicesPage() {
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
   }, []);
+
+  // Re-sync if the URL's ?tags= changes while this page is already mounted
+  // (e.g. clicking a different promo banner without a full navigation).
+  useEffect(() => {
+    setTagsFilter(parseTagsParam(searchParams.get('tags')));
+    setPage(1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams]);
 
   useEffect(() => {
     let alive = true;
@@ -60,12 +74,13 @@ export default function ServicesPage() {
     const nameFields = [s.name, s.provider, s.description, ...((s.subservices || []).map((sub) => sub.name))];
     const matchesQuery = !query || nameFields.some((value) => String(value ?? '').toLowerCase().includes(query));
     const matchesCategory = categoryFilter === 'All' || s.category === categoryFilter;
+    const matchesTags = tagsFilter.length === 0 || tagsFilter.some((tag) => (s.tags || []).includes(tag));
     const matchesMethod = methodFilter === 'All' || s.method === methodFilter;
     const matchesRating = Number(s.rating || 0) >= ratingFloor;
     const price = Number(s.price || 0);
     const matchesPrice = (min == null || price >= min) && (max == null || price <= max);
     const matchesVerified = !verifiedOnly || s.seller?.is_verified;
-    return matchesQuery && matchesCategory && matchesMethod && matchesRating && matchesPrice && matchesVerified;
+    return matchesQuery && matchesCategory && matchesTags && matchesMethod && matchesRating && matchesPrice && matchesVerified;
   });
 
   const sorted = [...filtered].sort((a, b) => {
@@ -86,6 +101,8 @@ export default function ServicesPage() {
 
   const applySearch = (value) => { setSearch(value); setPage(1); };
   const applyCategoryFilter = (value) => { setCategoryFilter(value); setPage(1); };
+  const applyTagsFilter = (value) => { setTagsFilter(value); setPage(1); };
+  const removeTag = (tag) => applyTagsFilter(tagsFilter.filter((t) => t !== tag));
   const applyMethodFilter = (value) => { setMethodFilter(value); setPage(1); };
   const applySortBy = (value) => { setSortBy(value); setPage(1); };
   const applyMinRating = (value) => { setMinRating(value); setPage(1); };
@@ -96,6 +113,7 @@ export default function ServicesPage() {
 
   const activeFilters = [
     categoryFilter !== 'All' ? { key: 'category', label: categoryFilter, onRemove: () => applyCategoryFilter('All') } : null,
+    ...tagsFilter.map((tag) => ({ key: `tag-${tag}`, label: tag, onRemove: () => removeTag(tag) })),
     methodFilter !== 'All' ? { key: 'method', label: methodFilter, onRemove: () => applyMethodFilter('All') } : null,
     minRating !== 'Any rating' ? { key: 'rating', label: `Rating: ${minRating}`, onRemove: () => applyMinRating('Any rating') } : null,
     minPrice !== '' ? { key: 'min', label: `Min ₹${minPrice}`, onRemove: () => applyMinPrice('') } : null,
@@ -106,6 +124,7 @@ export default function ServicesPage() {
 
   const clearFilters = () => {
     applyCategoryFilter('All');
+    applyTagsFilter([]);
     applyMethodFilter('All');
     applyMinRating('Any rating');
     applyMinPrice('');
@@ -329,6 +348,7 @@ export default function ServicesPage() {
                   {RATING_OPTIONS.map((option) => <option key={option} value={option}>{option}</option>)}
                 </select>
               </label>
+              <TagsCheckboxFilter type="service" selected={tagsFilter} onChange={applyTagsFilter} />
               <div>
                 <p className="mb-2 text-xs font-bold uppercase tracking-wide text-gray-400">Price range</p>
                 <div className="grid grid-cols-2 gap-2">

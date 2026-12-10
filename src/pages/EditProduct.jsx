@@ -9,8 +9,8 @@ import {
   STATUS_OPTIONS, RETURN_POLICY_OPTIONS, WARRANTY_OPTIONS, COUNTRY_OPTIONS,
   MAX_IMAGES, MAX_HIGHLIGHTS, inputCls, labelCls, Req, NumberStepper,
   Stepper, SectionCard, Checkbox, Dropdown, TagPicker, HighlightsList, DimensionsInput, parseDimensions,
-  VariantsPricingTable, ImageGallery, CompletenessCard,
-  emptyVariant, WeightInput, parseWeight,
+  VariantBuilder, ImageGallery, CompletenessCard,
+  WeightInput, parseWeight,
 } from '../components/productForm/ProductFormFields';
 
 const emptyProductForm = () => ({
@@ -69,7 +69,7 @@ const EditProduct = () => {
   const [mainImageIndex, setMainImageIndex] = useState(0);
   const [form, setForm] = useState(emptyProductForm);
   const [highlights, setHighlights] = useState(['', '', '']);
-  const [variants, setVariants] = useState([emptyVariant()]);
+  const [variants, setVariants] = useState([]);
   const {
     images, setImages, isDragging, fileInputRef,
     handleFileInput, handleDrop, handleDragOver, handleDragLeave, removeImage,
@@ -88,7 +88,7 @@ const EditProduct = () => {
         setProduct(item);
         setForm(productToForm(item));
         setHighlights(item.highlights?.length ? item.highlights : ['', '', '']);
-        setVariants(item.variants?.length ? item.variants.map((v) => ({ ...v, image: v.image ? { url: v.image } : null })) : [emptyVariant()]);
+        setVariants((item.variants || []).map((v) => ({ ...v, image: v.image ? { url: v.image } : null })));
         setImages((item.images || []).map((url, index) => ({ id: `${item.id || productId}-${index}`, url, existing: true })));
         setError('');
       })
@@ -103,13 +103,6 @@ const EditProduct = () => {
 
   const set = (field) => (e) => setForm((f) => ({ ...f, [field]: e.target.value }));
   const setField = (field, value) => setForm((f) => ({ ...f, [field]: value }));
-
-  const updateVariant = (id, changes) => setVariants((v) => v.map((x) => (x.id === id ? { ...x, ...changes } : x)));
-  const removeVariant = (id) => setVariants((v) => {
-    const next = v.filter((x) => x.id !== id);
-    return next.length ? next : [emptyVariant()];
-  });
-  const addVariant = () => setVariants((v) => [...v, emptyVariant()]);
 
   const discountPct = useMemo(() => {
     const mrp = parseInt(form.mrp, 10);
@@ -311,7 +304,7 @@ const EditProduct = () => {
               <Dropdown className="flex-1 min-w-[180px]" label={<>Product Status <Req /></>} value={form.status} options={STATUS_OPTIONS} onChange={(v) => setField('status', v)} />
             </div>
 
-            <VariantsPricingTable variants={variants} onChange={updateVariant} onRemove={removeVariant} onAdd={addVariant} />
+            <VariantBuilder category={form.category} variants={variants} onChange={setVariants} />
           </SectionCard>
 
           <SectionCard ref={step3Ref} step={3} title="Delivery & Publish">
@@ -383,10 +376,10 @@ const EditProduct = () => {
             <p className="flex items-center gap-1 text-xs text-green-600 font-medium mb-2">
               <Truck size={12} /> Free delivery
             </p>
-            {variants.length > 0 && (
-              <div className="flex items-center gap-1.5">
-                {[...new Set(variants.map((v) => v.color))].map((color) => (
-                  <span key={color} className="w-5 h-5 rounded-full border border-gray-200 dark:border-gray-700" style={{ backgroundColor: color }} title={color} />
+            {variants.filter((v) => v.value).length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                {variants.filter((v) => v.value).map((v) => (
+                  <span key={v.id} className="rounded-full bg-gray-100 dark:bg-gray-800 px-2 py-0.5 text-[10px] font-semibold text-gray-600 dark:text-gray-300">{v.value}</span>
                 ))}
               </div>
             )}

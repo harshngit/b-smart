@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { variantLabel } from '../utils/variantLabel';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import {
@@ -396,7 +397,7 @@ export default function OrderDetail() {
             </div>
             <div className="divide-y divide-gray-100 dark:divide-gray-800">
               {order.items.map((item, index) => {
-                const variantText = item.variant ? [item.variant.color, item.variant.size].filter(Boolean).join(' / ') : '';
+                const variantText = variantLabel(item.variant);
                 const product = productCatalog[String(item.productId)];
                 return (
                   <div key={`${item.productId}-${index}`} className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-start">

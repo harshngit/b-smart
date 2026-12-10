@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { CheckCircle2, Copy, CreditCard, Download, Package, ReceiptText, ShieldCheck } from 'lucide-react';
+import { variantLabel } from '../../utils/variantLabel';
 
 const panel = 'rounded-xl border border-gray-100 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-950';
 const primary = 'rounded-lg text-sm font-semibold text-white bg-gradient-to-r from-insta-purple via-insta-pink to-insta-orange focus:outline-none focus-visible:ring-2 focus-visible:ring-insta-pink focus-visible:ring-offset-2 disabled:opacity-40 disabled:cursor-not-allowed';
@@ -121,7 +122,7 @@ export default function CheckoutSuccessView({
             </div>
             <div className="divide-y divide-gray-100 dark:divide-slate-800">
               {items.length ? items.map((item) => {
-                const variantText = item.variant ? [item.variant.color, item.variant.size].filter(Boolean).join(' / ') : '';
+                const variantText = variantLabel(item.variant);
                 return (
                   <div key={`${item.productId}-${item.name}`} className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center md:px-5">
                     <SuccessProductImage item={item} />

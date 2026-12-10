@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
-import { CheckCircle2, Heart, Star, BadgeCheck, ShoppingCart, Package, UserRound, Search, SlidersHorizontal, X, ArrowRight, LayoutGrid, List, ChevronLeft, ChevronRight, ChevronDown, Check, Clock, Video, MapPin, Store } from 'lucide-react';
+import { CheckCircle2, Heart, Star, BadgeCheck, ShoppingCart, Package, UserRound, Search, SlidersHorizontal, X, ArrowRight, LayoutGrid, List, ChevronLeft, ChevronRight, Check, Clock, Video, MapPin, Store, Tag, IndianRupee, ArrowUpDown, FolderTree } from 'lucide-react';
 import { addItem } from '../store/cartSlice';
 import ServiceIcon from '../myStore/components/ServiceIcon';
 import { servicePrice } from '../myStore/data/serviceFields';
@@ -9,9 +9,11 @@ import { getProfilePath } from '../utils/profilePath';
 import useMarketplaceWishlist from '../hooks/useMarketplaceWishlist';
 import { CATEGORY_STYLE } from '../data/marketplaceCategoryStyle';
 import MarketplacePromoBanners from '../components/MarketplacePromoBanners';
+import TagsCheckboxFilter from '../components/TagsCheckboxFilter';
 import { listPromoBanners } from '../services/marketplacePromoBannerService';
 import MarketplaceHeroCarousel from '../components/MarketplaceHeroCarousel';
 import { listHeroSlides } from '../services/marketplaceHeroSlideService';
+import { listCategories } from '../services/marketplaceCategoryService';
 import { Dropdown } from '../components/productForm/ProductFormFields';
 import influencerProductService from '../services/influencerProductService';
 import influencerServiceService from '../services/influencerServiceService';
@@ -19,15 +21,14 @@ import api from '../lib/api';
 
 const FILTERS = ['All', 'Products', 'Services'];
 
-// Pastel tile backdrop palette (colors pulled from the Figma "Marketplace
-// Home" file) assigned by a stable hash of the category's own name, so every
-// real category a seller has actually listed under gets a tile color —
-// instead of only the couple of names someone bothered to hardcode.
-const CATEGORY_TILE_PALETTE = ['#99E6EF', '#FBE1B0', '#FAE5C7', '#C9E4DE', '#F6D6D6', '#D7E3FC', '#FDE68A'];
-const tileColorForCategory = (name) => {
-  let hash = 0;
-  for (let i = 0; i < name.length; i += 1) hash = (hash * 31 + name.charCodeAt(i)) | 0;
-  return CATEGORY_TILE_PALETTE[Math.abs(hash) % CATEGORY_TILE_PALETTE.length];
+// ?tags=Tag1,Tag2 (multi-select, current) merged with the older singular
+// ?tag=Tag (kept for any promo banner links still using it).
+const parseTagsFromParams = (searchParams) => {
+  const multi = searchParams.get('tags');
+  const single = searchParams.get('tag');
+  const tags = multi ? multi.split(',').map((t) => t.trim()).filter(Boolean) : [];
+  if (single && !tags.includes(single)) tags.push(single);
+  return tags;
 };
 
 const MarketCardSkeleton = () => (
@@ -44,6 +45,72 @@ const MarketCardSkeleton = () => (
       </div>
     </div>
   </div>
+);
+
+// Generic skeleton row — a heading placeholder plus N pulsing tiles, used for
+// every horizontal-scroll homepage section below while its own data source
+// is still loading, so sections don't just pop into existence one by one.
+const SectionSkeleton = ({ itemWidth, itemHeight, count = 4, showHeading = true }) => (
+  <section className="mb-10">
+    {showHeading && <div className="mb-3 h-5 w-40 animate-pulse rounded bg-gray-100 dark:bg-gray-800" />}
+    <div className="flex gap-4 overflow-x-auto pb-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+      {Array.from({ length: count }, (_, index) => (
+        <div
+          key={index}
+          className="shrink-0 animate-pulse rounded-2xl bg-gray-100 dark:bg-gray-800"
+          style={{ width: itemWidth, height: itemHeight }}
+        />
+      ))}
+    </div>
+  </section>
+);
+
+// "Explore By Category" tiles have their own two-part shape (a tall image
+// box plus a floating pill below it), so they get a dedicated skeleton
+// instead of the generic single-box one.
+const CategoryTileSkeleton = ({ count = 7 }) => (
+  <section className="mb-10">
+    <div className="mb-3 h-5 w-44 animate-pulse rounded bg-gray-100 dark:bg-gray-800" />
+    <div className="flex gap-3 overflow-x-auto pb-8 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+      {Array.from({ length: count }, (_, index) => (
+        <div key={index} className="w-[180px] shrink-0 rounded-[20px] border-2 border-gray-100 dark:border-white/10 p-2.5">
+          <div className="h-[150px] animate-pulse rounded-[13px] bg-gray-100 dark:bg-gray-800" />
+          <div className="mt-2.5 h-10 animate-pulse rounded-full bg-gray-200 dark:bg-gray-700" />
+        </div>
+      ))}
+    </div>
+  </section>
+);
+
+// "Meet Our Creators" cards are avatar + two text lines, not an image box.
+const CreatorCardSkeleton = ({ count = 6 }) => (
+  <section className="mb-10">
+    <div className="mb-3 h-5 w-36 animate-pulse rounded bg-gray-100 dark:bg-gray-800" />
+    <div className="flex gap-4 overflow-x-auto pb-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+      {Array.from({ length: count }, (_, index) => (
+        <div key={index} className="flex w-48 shrink-0 flex-col items-center gap-2 rounded-2xl border border-gray-100 p-4 dark:border-gray-800">
+          <div className="h-16 w-16 animate-pulse rounded-full bg-gray-100 dark:bg-gray-800" />
+          <div className="h-3 w-24 animate-pulse rounded bg-gray-100 dark:bg-gray-800" />
+          <div className="h-3 w-16 animate-pulse rounded bg-gray-100 dark:bg-gray-800" />
+        </div>
+      ))}
+    </div>
+  </section>
+);
+
+// "Deals & Offers" mirrors MarketplacePromoBanners' own hero/mid/mid/side
+// bento layout so the skeleton doesn't flatten into a different shape right
+// before the real banners pop in.
+const PromoBannersSkeleton = () => (
+  <section className="mb-10">
+    <div className="mb-3 h-5 w-32 animate-pulse rounded bg-gray-100 dark:bg-gray-800" />
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-[2fr_1fr_1fr]" style={{ gridTemplateRows: 'repeat(2, 117px)' }}>
+      <div className="col-start-1 row-span-2 animate-pulse rounded-2xl bg-gray-100 dark:bg-gray-800 sm:row-start-1" />
+      <div className="animate-pulse rounded-2xl bg-gray-100 dark:bg-gray-800 sm:col-start-2 sm:row-start-1" />
+      <div className="animate-pulse rounded-2xl bg-gray-100 dark:bg-gray-800 sm:col-start-2 sm:row-start-2" />
+      <div className="col-start-1 row-span-2 animate-pulse rounded-2xl bg-gray-100 dark:bg-gray-800 sm:col-start-3 sm:row-start-1" />
+    </div>
+  </section>
 );
 
 const METHOD_ICON = { Online: Video, 'At customer location': MapPin, 'At my location': Store };
@@ -73,7 +140,12 @@ export const ProductCard = ({ product, isFavorite, onToggleFavorite, cartQuantit
       qty: 1,
       stockQuantity: product.stockQuantity,
       trackInventory: product.trackInventory,
-      variant: product.variants?.[0] ? { color: product.variants[0].color, size: product.variants[0].size || 'One Size' } : undefined,
+      variant: product.variants?.[0] ? {
+        variant_type: product.variants[0].variantType,
+        value: product.variants[0].value,
+        dependent_type: product.variants[0].dependentType || '',
+        dependent_value: product.variants[0].dependentValues?.[0] || '',
+      } : undefined,
       storeName: product.vendor,
       storeAvatar: product.seller?.avatar_url,
       storeType: 'Influencer Store',
@@ -399,6 +471,7 @@ const PersonCard = ({ user, productCount, serviceCount }) => {
 
 const Market = () => {
   const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
   const [activeFilter, setActiveFilter] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [apiProducts, setApiProducts] = useState([]);
@@ -409,9 +482,20 @@ const Market = () => {
   const [servicesError, setServicesError] = useState('');
   const [filterOpen, setFilterOpen] = useState(false);
   const [categoryFilter, setCategoryFilter] = useState(() => searchParams.get('category') || 'All categories');
-  const [tagFilter, setTagFilter] = useState(() => searchParams.get('tag') || '');
+  // Supports both ?tags=Tag1,Tag2 (multi-select, current) and the older
+  // singular ?tag=Tag (kept for any banner links still using it).
+  const [tagsFilter, setTagsFilter] = useState(() => parseTagsFromParams(searchParams));
   const [promoBanners, setPromoBanners] = useState([]);
+  // Full admin-managed category list (src/components/MarketplaceLayout.jsx's
+  // navbar "Categories" dropdown uses the same source) — the Filters panel's
+  // Category dropdown used to only list categories a current listing
+  // actually used, so an admin category with no listings yet (or named
+  // differently than what the navbar shows) silently never appeared here.
+  const [adminCategories, setAdminCategories] = useState([]);
+  const categoryScrollRef = useRef(null);
+  const [promoBannersLoading, setPromoBannersLoading] = useState(true);
   const [heroSlides, setHeroSlides] = useState([]);
+  const [creatorsLoading, setCreatorsLoading] = useState(true);
   const [sortBy, setSortBy] = useState('Recommended');
   const [minPrice, setMinPrice] = useState('');
   const [maxPrice, setMaxPrice] = useState('');
@@ -425,6 +509,31 @@ const Market = () => {
   const cartItems = useSelector((state) => state.cart.items);
   const [wishlistPopup, setWishlistPopup] = useState('');
   const [suggestedCreators, setSuggestedCreators] = useState([]);
+
+  // A promo banner linking to /market?category=X or /market?tag=X (the real
+  // links admins set via bsmart_dashboard_dev) is a single-value deep link —
+  // send it straight to the dedicated CategoryPage/TagPage instead of
+  // filtering in place and scrolling down to it. A genuine multi-tag deep
+  // link (?tags=A,B) still applies in-page, since there's no "page" that
+  // represents an arbitrary tag combination.
+  useEffect(() => {
+    const urlCategory = searchParams.get('category');
+    const hasMultiTags = !!searchParams.get('tags');
+    const singleTag = !hasMultiTags ? searchParams.get('tag') : null;
+
+    if (urlCategory) {
+      navigate(`/market/category/${encodeURIComponent(urlCategory)}`, { replace: true });
+      return;
+    }
+    if (singleTag) {
+      navigate(`/market/tag/${encodeURIComponent(singleTag)}`, { replace: true });
+      return;
+    }
+
+    setCategoryFilter('All categories');
+    setTagsFilter(parseTagsFromParams(searchParams));
+    setPage(1);
+  }, [searchParams, navigate]);
 
   useEffect(() => {
     let alive = true;
@@ -445,8 +554,13 @@ const Market = () => {
   }, []);
 
   useEffect(() => {
-    listPromoBanners().then(setPromoBanners).catch(() => {});
+    listPromoBanners().then(setPromoBanners).catch(() => {}).finally(() => setPromoBannersLoading(false));
     listHeroSlides().then(setHeroSlides).catch(() => {});
+    Promise.all([listCategories('product'), listCategories('service')])
+      .then(([products, services]) => {
+        setAdminCategories([...products, ...services]);
+      })
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -467,7 +581,8 @@ const Market = () => {
         const selfId = user?.id || user?._id;
         setSuggestedCreators(list.filter((u) => String(u._id || u.id) !== String(selfId)).slice(0, 6));
       })
-      .catch(() => { if (alive) setSuggestedCreators([]); });
+      .catch(() => { if (alive) setSuggestedCreators([]); })
+      .finally(() => { if (alive) setCreatorsLoading(false); });
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -496,7 +611,15 @@ const Market = () => {
   const allServices = apiServices.length > 0 ? apiServices : mockServices;
   const listedProducts = allProducts.filter((item) => (item.status || (item.rating > 0 ? 'Active' : 'Draft')) === 'Active');
   const listedServices = allServices.filter((item) => item.status === 'Published' && item.visible);
-  const categories = ['All categories', ...new Set([...listedProducts, ...listedServices].map((item) => item.category).filter(Boolean))];
+  // Categories actually used by a current listing — drives "Explore By
+  // Category" (a tile needs a real listing to show a real photo/count for).
+  const usedCategories = [...new Set([...listedProducts, ...listedServices].map((item) => item.category).filter(Boolean))];
+  // The Filters panel's Category dropdown, though, should offer every real
+  // admin-managed category (same list the navbar's "Categories" dropdown
+  // uses) — not just ones with a listing yet, so it actually matches what
+  // the rest of the app considers "the real category list".
+  const adminCategoryNames = adminCategories.map((c) => c.name);
+  const categories = ['All categories', ...new Set([...adminCategoryNames, ...usedCategories])].sort((a, b) => (a === 'All categories' ? -1 : b === 'All categories' ? 1 : a.localeCompare(b)));
 
   // Real hero-stat pills (count of actual Active/Published listings, and
   // distinct sellers whose account is actually verified) — never fabricated
@@ -509,25 +632,48 @@ const Market = () => {
 
   // Real per-category counts — drives the "Explore By Category" tiles below
   // instead of the fabricated sub-category numbers the Figma file had. Fully
-  // dynamic: whatever categories sellers have actually listed under show up
-  // here, with a real listing photo as the tile's image (never a stock
-  // placeholder) and a tile color picked deterministically from the name.
-  const categoryCounts = categories
-    .filter((name) => name !== 'All categories')
-    .map((name) => {
+  // dynamic: sourced from the real admin-managed category list (same API the
+  // navbar's "Categories" dropdown and the Filters panel use) rather than
+  // just whatever a listing's own (possibly stale/orphaned) category string
+  // happens to be. The tile image prefers the admin's own dedicated category
+  // photo (MarketplaceCategory.image, uploaded in bsmart_dashboard_dev —
+  // fixed at exactly 400x400 so it always looks right here) over a random
+  // listing's photo, which is what every tile used to fall back to and
+  // looked inconsistent/arbitrary; a tile color is still picked
+  // deterministically from the name either way, as a backdrop behind the
+  // image. A category with no listings yet still shows, with count 0.
+  const categoryCounts = adminCategories
+    .map((cat) => {
+      const name = cat.name;
       const matchingProducts = listedProducts.filter((p) => p.category === name);
       const matchingServices = listedServices.filter((s) => s.category === name);
-      const representativeImage = matchingProducts.find((p) => p.images?.[0])?.images?.[0]
+      const representativeImage = cat.image?.fileUrl
+        || matchingProducts.find((p) => p.images?.[0])?.images?.[0]
         || matchingServices.find((s) => s.images?.[0])?.images?.[0]
         || null;
       return {
         name,
         count: matchingProducts.length + matchingServices.length,
         image: representativeImage,
-        tileColor: tileColorForCategory(name),
       };
     })
     .sort((a, b) => b.count - a.count);
+
+  // Lets the mouse's (vertical) scroll wheel drive the "Explore By Category"
+  // row — a plain onWheel prop can't reliably call preventDefault() here
+  // since React attaches wheel listeners as passive by default; a native
+  // listener with { passive: false } is what actually lets us redirect it.
+  useEffect(() => {
+    const node = categoryScrollRef.current;
+    if (!node) return undefined;
+    const handleWheel = (e) => {
+      if (e.deltaY === 0) return;
+      e.preventDefault();
+      node.scrollLeft += e.deltaY;
+    };
+    node.addEventListener('wheel', handleWheel, { passive: false });
+    return () => node.removeEventListener('wheel', handleWheel);
+  }, [categoryCounts.length]);
 
   // "Popular Services" — one real representative service per distinct
   // service category actually listed (not a fixed fake "6 categories, ₹599
@@ -549,7 +695,7 @@ const Market = () => {
   const min = minPrice === '' ? null : Number(minPrice);
   const max = maxPrice === '' ? null : Number(maxPrice);
   const matchesCategory = (item) => categoryFilter === 'All categories' || item.category === categoryFilter;
-  const matchesTag = (item) => !tagFilter || (item.tags || []).includes(tagFilter);
+  const matchesTag = (item) => tagsFilter.length === 0 || tagsFilter.some((tag) => (item.tags || []).includes(tag));
   const matchesPrice = (item) => {
     const price = Number(item.price || 0);
     return (min == null || price >= min) && (max == null || price <= max);
@@ -562,6 +708,18 @@ const Market = () => {
   });
   const products = sortListings(listedProducts.filter((item) => matchesQuery(item.name, item.category, item.vendor, item.description) && matchesCategory(item) && matchesTag(item) && matchesPrice(item)));
   const services = sortListings(listedServices.filter((item) => matchesQuery(item.name, item.category, item.provider, item.description, ...((item.subservices || []).map((subservice) => subservice.name))) && matchesCategory(item) && matchesTag(item) && matchesPrice(item)));
+
+  // The actual price spread of whatever matches the OTHER active filters
+  // (type/category/tags/search) but not price itself — drives the Price
+  // range inputs' placeholders in the Filters drawer so a seller-facing
+  // number is never a guess, it's always this result set's real min/max.
+  const priceScopeItems = [
+    ...(activeFilter !== 'Services' ? listedProducts.filter((item) => matchesQuery(item.name, item.category, item.vendor, item.description) && matchesCategory(item) && matchesTag(item)) : []),
+    ...(activeFilter !== 'Products' ? listedServices.filter((item) => matchesQuery(item.name, item.category, item.provider, item.description, ...((item.subservices || []).map((subservice) => subservice.name))) && matchesCategory(item) && matchesTag(item)) : []),
+  ];
+  const priceBounds = priceScopeItems.length
+    ? { min: Math.min(...priceScopeItems.map((item) => Number(item.price || 0))), max: Math.max(...priceScopeItems.map((item) => Number(item.price || 0))) }
+    : null;
   const showProducts = activeFilter === 'All' || activeFilter === 'Products';
   const showServices = activeFilter === 'All' || activeFilter === 'Services';
   const showPersons = activeFilter === 'All' || activeFilter === 'Persons';
@@ -591,10 +749,12 @@ const Market = () => {
   const applyMinPrice = (value) => { setMinPrice(value); setPage(1); };
   const applyMaxPrice = (value) => { setMaxPrice(value); setPage(1); };
   const applySearchQuery = (value) => { setSearchQuery(value); setPage(1); };
+  const applyTagsFilter = (value) => { setTagsFilter(value); setPage(1); };
+  const removeTag = (tag) => applyTagsFilter(tagsFilter.filter((t) => t !== tag));
   const activeFilters = [
     activeFilter !== 'All' ? { key: 'type', label: activeFilter, onRemove: () => applyActiveFilter('All') } : null,
     categoryFilter !== 'All categories' ? { key: 'category', label: categoryFilter, onRemove: () => applyCategoryFilter('All categories') } : null,
-    tagFilter ? { key: 'tag', label: tagFilter, onRemove: () => setTagFilter('') } : null,
+    ...tagsFilter.map((tag) => ({ key: `tag-${tag}`, label: tag, onRemove: () => removeTag(tag) })),
     minPrice !== '' ? { key: 'min', label: `Min ₹${minPrice}`, onRemove: () => applyMinPrice('') } : null,
     maxPrice !== '' ? { key: 'max', label: `Max ₹${maxPrice}`, onRemove: () => applyMaxPrice('') } : null,
     sortBy !== 'Recommended' ? { key: 'sort', label: sortBy, onRemove: () => applySortBy('Recommended') } : null,
@@ -605,7 +765,7 @@ const Market = () => {
     applySortBy('Recommended');
     applyMinPrice('');
     applyMaxPrice('');
-    setTagFilter('');
+    applyTagsFilter([]);
   };
   const animateProductToCart = (sourceImage) => {
     const cartTarget = document.getElementById('marketplace-cart-icon');
@@ -666,7 +826,7 @@ const Market = () => {
   };
 
   return (
-    <div className="min-h-screen bg-white dark:bg-black pb-24 max-w-[1300px] mx-auto px-4 pt-6">
+    <div className="min-h-screen bg-white dark:bg-black pb-24 px-[50px] pt-6">
       {wishlistPopup && (
         <div role="status" aria-live="polite" className="fixed bottom-6 left-1/2 z-[80] flex -translate-x-1/2 items-center gap-2 rounded-xl border border-pink-100 bg-white px-4 py-3 text-sm font-semibold text-gray-900 shadow-xl dark:border-gray-800 dark:bg-gray-900 dark:text-white">
           <CheckCircle2 size={18} className="text-[#fa3f5e]" />
@@ -675,7 +835,7 @@ const Market = () => {
       )}
       {/* Hero banner — admin-managed slides (bsmart_dashboard_dev's "Hero
           Slides" page); background image + title + description per slide. */}
-      <section className="relative mb-14">
+      <section className="relative mb-8">
         <MarketplaceHeroCarousel
           slides={heroSlides}
           productsCount={listedProducts.length}
@@ -683,7 +843,7 @@ const Market = () => {
           verifiedCreatorsCount={verifiedCreatorsCount}
         />
 
-        <div className="absolute inset-x-4 bottom-0 z-20 translate-y-1/2 sm:left-10 sm:right-[320px]">
+        <div className="absolute inset-x-4 bottom-4 z-20 sm:left-10 sm:right-[340px] sm:bottom-5">
           <div className="flex items-center gap-1 rounded-full bg-white p-1.5 shadow-xl ring-1 ring-black/5">
             <Search size={17} className="ml-3 shrink-0 text-gray-400" />
             <input
@@ -705,49 +865,41 @@ const Market = () => {
         </div>
       </section>
 
-      <MarketplacePromoBanners banners={promoBanners} />
-
       {/* Explore By Category — matches the Figma tile layout exactly (colored
           photo backdrop + pill button with chevron); counts are real,
-          Figma's fake sub-category breakdown is left out. */}
-      {categoryCounts.length > 0 && (
+          Figma's fake sub-category breakdown is left out. Figma has this
+          section ABOVE "Deals & Offers" (promo banners), not below it. */}
+      {(productsLoading || servicesLoading) ? (
+        <CategoryTileSkeleton />
+      ) : categoryCounts.length > 0 && (
         <section className="mb-10">
           <h2 className="text-lg font-bold text-gray-900 dark:text-white mb-3">Explore By Category</h2>
-          <div className="flex gap-3 overflow-x-auto pb-8 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
-            {categoryCounts.map(({ name, image, tileColor }) => {
-              const style = CATEGORY_STYLE[name] || { icon: Package, text: 'text-[#fa3f5e]' };
-              const CatIcon = style.icon;
-              const active = categoryFilter === name;
-              return (
-                <button
-                  key={name}
-                  type="button"
-                  onClick={() => applyCategoryFilter(active ? 'All categories' : name)}
-                  className={`group relative w-[180px] shrink-0 rounded-[20px] border p-2.5 pb-[17px] text-left transition-all duration-150 ${
-                    active ? 'border-[#fa3f5e]/60' : 'border-gray-100 dark:border-white/10 hover:-translate-y-0.5'
-                  }`}
-                >
-                  <div className="flex h-[150px] items-center justify-center overflow-hidden rounded-[13px]" style={{ backgroundColor: tileColor }}>
-                    {image
-                      ? <img src={image} alt="" aria-hidden="true" className="h-full w-full object-contain p-3" />
-                      : <CatIcon size={40} className="text-gray-700/70" />}
-                  </div>
-                  <div className={`absolute left-1/2 -bottom-[22px] flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2.5 shadow-md transition-colors ${
-                    active ? 'bg-[#fa3f5e]' : 'bg-white dark:bg-gray-900 group-hover:bg-[#fa3f5e]'
-                  }`}>
-                    <span className={`text-sm font-bold ${active ? 'text-white' : 'text-[#fa3f5e] group-hover:text-white'}`}>{name}</span>
-                    <ChevronDown size={14} className={active ? 'text-white' : 'text-[#fa3f5e] group-hover:text-white'} />
-                  </div>
-                </button>
-              );
-            })}
+          <div ref={categoryScrollRef} className="flex gap-3 overflow-x-auto pb-8 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+            {categoryCounts.map(({ name, image }) => (
+              <Link
+                key={name}
+                to={`/market/category/${encodeURIComponent(name)}`}
+                className="block w-[180px] shrink-0 overflow-hidden rounded-[20px] border-t-0 border-x-2 border-b-2 border-[#fa3f5e]/50 pt-2.5 px-2.5 pb-1.5 text-left shadow-none transition-shadow duration-200 hover:shadow-[inset_0_-90px_55px_-25px_rgba(250,63,94,0.4)]"
+              >
+                <div className="flex h-[150px] items-center justify-center overflow-hidden rounded-[13px]">
+                  {image && <img src={image} alt="" aria-hidden="true" className="h-full w-full object-contain p-3" />}
+                </div>
+                <div className="mt-2 flex items-center justify-center rounded-full shadow-none">
+                  <span className="text-sm font-bold text-[#fa3f5e]">{name}</span>
+                </div>
+              </Link>
+            ))}
           </div>
         </section>
       )}
 
+      {promoBannersLoading ? <PromoBannersSkeleton /> : <MarketplacePromoBanners banners={promoBanners} />}
+
       {/* Popular Services — one real representative listing per service
           category actually on the platform, with its real price. */}
-      {popularServiceCategories.length > 0 && (
+      {(productsLoading || servicesLoading) ? (
+        <SectionSkeleton itemWidth={240} itemHeight={280} count={4} />
+      ) : popularServiceCategories.length > 0 && (
         <section className="mb-10">
           <div className="flex items-center justify-between mb-3">
             <h2 className="text-lg font-bold text-gray-900 dark:text-white">Popular Services</h2>
@@ -766,7 +918,9 @@ const Market = () => {
       {/* Meet Our Creators — real suggested accounts (same source the Home
           feed and Profile page already use); no per-creator listing counts
           here since that would need an extra API call per card. */}
-      {suggestedCreators.length > 0 && (
+      {creatorsLoading ? (
+        <CreatorCardSkeleton />
+      ) : suggestedCreators.length > 0 && (
         <section className="mb-10">
           <div className="flex items-center justify-between mb-3">
             <h2 className="text-lg font-bold text-gray-900 dark:text-white">Meet Our Creators</h2>
@@ -783,7 +937,9 @@ const Market = () => {
       )}
 
       {/* Newly Arrived — real most-recently-created products & services. */}
-      {newlyArrived.length > 0 && (
+      {(productsLoading || servicesLoading) ? (
+        <SectionSkeleton itemWidth={240} itemHeight={320} count={4} />
+      ) : newlyArrived.length > 0 && (
         <section className="mb-10">
           <h2 className="text-lg font-bold text-gray-900 dark:text-white mb-3">Newly Arrived</h2>
           <div className="flex gap-4 overflow-x-auto pb-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
@@ -909,7 +1065,13 @@ const Market = () => {
         })}
         {!hasResults && (
           <p className="col-span-full text-center text-gray-400 dark:text-gray-500 py-10">
-            {query ? `No results for “${searchQuery.trim()}”.` : `No ${activeFilter === 'All' ? 'marketplace listings' : activeFilter.toLowerCase()} yet.`}
+            {query
+              ? `No results for “${searchQuery.trim()}”.`
+              : tagsFilter.length
+                ? `No listings tagged "${tagsFilter.join('", "')}" yet.`
+                : categoryFilter !== 'All categories'
+                  ? `No ${categoryFilter.toLowerCase()} listings yet.`
+                  : `No ${activeFilter === 'All' ? 'marketplace listings' : activeFilter.toLowerCase()} yet.`}
           </p>
         )}
       </div>
@@ -969,32 +1131,67 @@ const Market = () => {
             <div className="flex-1 overflow-y-auto px-5 py-5">
               <div className="space-y-6">
                 <fieldset>
-                  <legend className="mb-3 text-xs font-bold uppercase tracking-wide text-gray-400">Show</legend>
+                  <legend className="mb-3 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-gray-400">
+                    <LayoutGrid size={13} /> Show
+                  </legend>
                   <div className="grid grid-cols-2 gap-2">
                     {FILTERS.map((filter) => (
                       <button key={filter} type="button" onClick={() => applyActiveFilter(filter)} className={`rounded-xl border px-3 py-2.5 text-xs font-semibold transition-colors ${activeFilter === filter ? 'border-[#fa3f5e] bg-pink-50 text-[#fa3f5e] dark:bg-pink-900/10' : 'border-gray-200 text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800'}`}>{filter}</button>
                     ))}
                   </div>
                 </fieldset>
-                <label className="block text-xs font-bold uppercase tracking-wide text-gray-400">
-                  Category
-                  <select value={categoryFilter} onChange={(event) => applyCategoryFilter(event.target.value)} className="mt-2 h-11 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm font-semibold normal-case tracking-normal text-gray-900 focus:outline-none focus:border-[#fa3f5e] dark:border-gray-700 dark:bg-gray-900 dark:text-white">
-                    {categories.map((category) => <option key={category} value={category}>{category}</option>)}
-                  </select>
-                </label>
-                <div>
-                  <p className="mb-2 text-xs font-bold uppercase tracking-wide text-gray-400">Price range</p>
-                  <div className="grid grid-cols-2 gap-2">
-                    <input type="number" min="0" value={minPrice} onChange={(event) => applyMinPrice(event.target.value)} placeholder="Min" className="h-11 rounded-xl border border-gray-200 bg-white px-3 text-sm text-gray-900 focus:outline-none focus:border-[#fa3f5e] dark:border-gray-700 dark:bg-gray-900 dark:text-white" />
-                    <input type="number" min="0" value={maxPrice} onChange={(event) => applyMaxPrice(event.target.value)} placeholder="Max" className="h-11 rounded-xl border border-gray-200 bg-white px-3 text-sm text-gray-900 focus:outline-none focus:border-[#fa3f5e] dark:border-gray-700 dark:bg-gray-900 dark:text-white" />
+
+                <div className="border-t border-gray-100 pt-5 dark:border-gray-800">
+                  <p className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-gray-400">
+                    <FolderTree size={13} /> Category
+                  </p>
+                  <Dropdown value={categoryFilter} options={categories} onChange={applyCategoryFilter} />
+                </div>
+
+                <div className="border-t border-gray-100 pt-5 dark:border-gray-800">
+                  <p className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-gray-400">
+                    <Tag size={13} /> Tags
+                  </p>
+                  <div className="space-y-4">
+                    <TagsCheckboxFilter type="product" label="Product Tags" selected={tagsFilter} onChange={applyTagsFilter} />
+                    <TagsCheckboxFilter type="service" label="Service Tags" selected={tagsFilter} onChange={applyTagsFilter} />
                   </div>
                 </div>
-                <label className="block text-xs font-bold uppercase tracking-wide text-gray-400">
-                  Sort
-                  <select value={sortBy} onChange={(event) => applySortBy(event.target.value)} className="mt-2 h-11 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm font-semibold normal-case tracking-normal text-gray-900 focus:outline-none focus:border-[#fa3f5e] dark:border-gray-700 dark:bg-gray-900 dark:text-white">
-                    {['Recommended', 'Price: Low to high', 'Price: High to low', 'Top rated'].map((option) => <option key={option} value={option}>{option}</option>)}
-                  </select>
-                </label>
+
+                <div className="border-t border-gray-100 pt-5 dark:border-gray-800">
+                  <p className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-gray-400">
+                    <IndianRupee size={13} /> Price range
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <input type="number" min="0" value={minPrice} onChange={(event) => applyMinPrice(event.target.value)} placeholder={priceBounds ? `Min (₹${priceBounds.min})` : 'Min'} className="h-11 rounded-xl border border-gray-200 bg-white px-3 text-sm text-gray-900 focus:outline-none focus:border-[#fa3f5e] dark:border-gray-700 dark:bg-gray-900 dark:text-white" />
+                    <input type="number" min="0" value={maxPrice} onChange={(event) => applyMaxPrice(event.target.value)} placeholder={priceBounds ? `Max (₹${priceBounds.max})` : 'Max'} className="h-11 rounded-xl border border-gray-200 bg-white px-3 text-sm text-gray-900 focus:outline-none focus:border-[#fa3f5e] dark:border-gray-700 dark:bg-gray-900 dark:text-white" />
+                  </div>
+                  {priceBounds && priceBounds.max > priceBounds.min && (
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {[
+                        { label: `Under ₹${Math.round(priceBounds.min + (priceBounds.max - priceBounds.min) / 3)}`, min: '', max: String(Math.round(priceBounds.min + (priceBounds.max - priceBounds.min) / 3)) },
+                        { label: `₹${Math.round(priceBounds.min + (priceBounds.max - priceBounds.min) / 3)} - ₹${Math.round(priceBounds.min + (2 * (priceBounds.max - priceBounds.min)) / 3)}`, min: String(Math.round(priceBounds.min + (priceBounds.max - priceBounds.min) / 3)), max: String(Math.round(priceBounds.min + (2 * (priceBounds.max - priceBounds.min)) / 3)) },
+                        { label: `Above ₹${Math.round(priceBounds.min + (2 * (priceBounds.max - priceBounds.min)) / 3)}`, min: String(Math.round(priceBounds.min + (2 * (priceBounds.max - priceBounds.min)) / 3)), max: '' },
+                      ].map((bucket) => (
+                        <button
+                          key={bucket.label}
+                          type="button"
+                          onClick={() => { applyMinPrice(bucket.min); applyMaxPrice(bucket.max); }}
+                          className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors ${minPrice === bucket.min && maxPrice === bucket.max ? 'border-[#fa3f5e] bg-pink-50 text-[#fa3f5e] dark:bg-pink-900/10' : 'border-gray-200 text-gray-500 hover:border-[#fa3f5e] dark:border-gray-700 dark:text-gray-400'}`}
+                        >
+                          {bucket.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="border-t border-gray-100 pt-5 dark:border-gray-800">
+                  <p className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-gray-400">
+                    <ArrowUpDown size={13} /> Sort
+                  </p>
+                  <Dropdown value={sortBy} options={['Recommended', 'Price: Low to high', 'Price: High to low', 'Top rated']} onChange={applySortBy} />
+                </div>
               </div>
             </div>
             <div className="grid grid-cols-2 gap-3 border-t border-gray-100 p-5 dark:border-gray-800">

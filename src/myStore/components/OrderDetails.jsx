@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { variantLabel } from '../../utils/variantLabel';
 import { Link } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import {
@@ -311,9 +312,9 @@ export default function OrderDetails({ order, allOrders = [], productCatalog = {
                   <OrderProductImage item={item} products={products} className="h-16 w-20 rounded-xl" />
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-bold leading-6 text-gray-950 dark:text-white">{item.name}</p>
-                    {(item.variant?.color || item.variant?.size || itemCatalogEntries[index]?.sku) && (
+                    {(variantLabel(item.variant) || itemCatalogEntries[index]?.sku) && (
                       <p className="mt-1 text-[11px] text-slate-500 dark:text-gray-400">
-                        {[item.variant?.color, item.variant?.size, itemCatalogEntries[index]?.sku ? `SKU: ${itemCatalogEntries[index].sku}` : null].filter(Boolean).join(' · ')}
+                        {[variantLabel(item.variant), itemCatalogEntries[index]?.sku ? `SKU: ${itemCatalogEntries[index].sku}` : null].filter(Boolean).join(' · ')}
                       </p>
                     )}
                     <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px]">

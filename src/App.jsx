@@ -32,6 +32,7 @@ import StoreProducts from './myStore/pages/Products';
 import StoreServices from './myStore/pages/Services';
 import ProductDetail from './pages/ProductDetail';
 import CategoryPage from './pages/CategoryPage';
+import TagPage from './pages/TagPage';
 import ProductsPage from './pages/ProductsPage';
 import ServicesPage from './pages/ServicesPage';
 import ServiceDetail from './pages/ServiceDetail';
@@ -239,6 +240,7 @@ function App() {
             <Route path="/market/products" element={<ProtectedRoute><ProductsPage /></ProtectedRoute>} />
             <Route path="/market/services" element={<ProtectedRoute><ServicesPage /></ProtectedRoute>} />
             <Route path="/market/category/:categoryName" element={<ProtectedRoute><CategoryPage /></ProtectedRoute>} />
+            <Route path="/market/tag/:tagName" element={<ProtectedRoute><TagPage /></ProtectedRoute>} />
             <Route path="/market/product/:productId" element={<ProtectedRoute><ProductDetail /></ProtectedRoute>} />
             <Route path="/market/service/:serviceId" element={<ProtectedRoute><ServiceDetail /></ProtectedRoute>} />
             <Route path="/market/service-cart" element={<ProtectedRoute><ServiceCart /></ProtectedRoute>} />

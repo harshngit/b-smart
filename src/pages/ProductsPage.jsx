@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { Store, ChevronRight, ChevronLeft, Package, Search, SlidersHorizontal, X, BadgeCheck, ShieldCheck, LayoutGrid, List } from 'lucide-react';
 import { CATEGORY_STYLE } from '../data/marketplaceCategoryStyle';
@@ -9,13 +9,17 @@ import useMarketplaceWishlist from '../hooks/useMarketplaceWishlist';
 import influencerProductService from '../services/influencerProductService';
 import { ProductCard } from './Market';
 import { Dropdown } from '../components/productForm/ProductFormFields';
+import TagsCheckboxFilter from '../components/TagsCheckboxFilter';
 
 const RATING_OPTIONS = ['Any rating', '3+', '4+', '4.5+'];
 const SORT_OPTIONS = ['Recommended', 'Price: Low to high', 'Price: High to low', 'Top rated'];
 
+const parseTagsParam = (value) => (value ? value.split(',').map((t) => t.trim()).filter(Boolean) : []);
+
 export default function ProductsPage() {
   const { isSaved, toggle } = useMarketplaceWishlist();
   const cartItems = useSelector((state) => state.cart.items);
+  const [searchParams] = useSearchParams();
 
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -23,6 +27,9 @@ export default function ProductsPage() {
 
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('All');
+  // Seeded from ?tags=Tag1,Tag2 — this is how a promo banner's "Explore"
+  // link lands here with its tag pre-filtered (see MarketplacePromoBanners.jsx).
+  const [tagsFilter, setTagsFilter] = useState(() => parseTagsParam(searchParams.get('tags')));
   const [sortBy, setSortBy] = useState('Recommended');
   const [minRating, setMinRating] = useState('Any rating');
   const [minPrice, setMinPrice] = useState('');
@@ -36,6 +43,14 @@ export default function ProductsPage() {
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
   }, []);
+
+  // Re-sync if the URL's ?tags= changes while this page is already mounted
+  // (e.g. clicking a different promo banner without a full navigation).
+  useEffect(() => {
+    setTagsFilter(parseTagsParam(searchParams.get('tags')));
+    setPage(1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams]);
 
   useEffect(() => {
     let alive = true;
@@ -56,11 +71,12 @@ export default function ProductsPage() {
   const filtered = listedProducts.filter((p) => {
     const matchesQuery = !query || [p.name, p.vendor, p.description].some((value) => String(value ?? '').toLowerCase().includes(query));
     const matchesCategory = categoryFilter === 'All' || p.category === categoryFilter;
+    const matchesTags = tagsFilter.length === 0 || tagsFilter.some((tag) => (p.tags || []).includes(tag));
     const matchesRating = Number(p.rating || 0) >= ratingFloor;
     const price = Number(p.price || 0);
     const matchesPrice = (min == null || price >= min) && (max == null || price <= max);
     const matchesVerified = !verifiedOnly || p.seller?.is_verified;
-    return matchesQuery && matchesCategory && matchesRating && matchesPrice && matchesVerified;
+    return matchesQuery && matchesCategory && matchesTags && matchesRating && matchesPrice && matchesVerified;
   });
 
   const sorted = [...filtered].sort((a, b) => {
@@ -81,6 +97,8 @@ export default function ProductsPage() {
 
   const applySearch = (value) => { setSearch(value); setPage(1); };
   const applyCategoryFilter = (value) => { setCategoryFilter(value); setPage(1); };
+  const applyTagsFilter = (value) => { setTagsFilter(value); setPage(1); };
+  const removeTag = (tag) => applyTagsFilter(tagsFilter.filter((t) => t !== tag));
   const applySortBy = (value) => { setSortBy(value); setPage(1); };
   const applyMinRating = (value) => { setMinRating(value); setPage(1); };
   const applyMinPrice = (value) => { setMinPrice(value); setPage(1); };
@@ -90,6 +108,7 @@ export default function ProductsPage() {
 
   const activeFilters = [
     categoryFilter !== 'All' ? { key: 'category', label: categoryFilter, onRemove: () => applyCategoryFilter('All') } : null,
+    ...tagsFilter.map((tag) => ({ key: `tag-${tag}`, label: tag, onRemove: () => removeTag(tag) })),
     minRating !== 'Any rating' ? { key: 'rating', label: `Rating: ${minRating}`, onRemove: () => applyMinRating('Any rating') } : null,
     minPrice !== '' ? { key: 'min', label: `Min ₹${minPrice}`, onRemove: () => applyMinPrice('') } : null,
     maxPrice !== '' ? { key: 'max', label: `Max ₹${maxPrice}`, onRemove: () => applyMaxPrice('') } : null,
@@ -99,6 +118,7 @@ export default function ProductsPage() {
 
   const clearFilters = () => {
     applyCategoryFilter('All');
+    applyTagsFilter([]);
     applyMinRating('Any rating');
     applyMinPrice('');
     applyMaxPrice('');
@@ -320,6 +340,7 @@ export default function ProductsPage() {
                   {RATING_OPTIONS.map((option) => <option key={option} value={option}>{option}</option>)}
                 </select>
               </label>
+              <TagsCheckboxFilter type="product" selected={tagsFilter} onChange={applyTagsFilter} />
               <div>
                 <p className="mb-2 text-xs font-bold uppercase tracking-wide text-gray-400">Price range</p>
                 <div className="grid grid-cols-2 gap-2">

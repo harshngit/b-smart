@@ -9,6 +9,7 @@ import {
 import { CATEGORY_STYLE } from '../data/marketplaceCategoryStyle';
 import cartService from '../services/cartService';
 import influencerProductService from '../services/influencerProductService';
+import { variantLabel } from '../utils/variantLabel';
 
 const panel = 'bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-2xl shadow-sm';
 const primary = 'rounded-lg text-sm font-semibold text-white bg-gradient-to-r from-insta-purple via-insta-pink to-insta-orange';
@@ -81,8 +82,9 @@ export default function Cart() {
   }, {});
 
   const renderItem = (item) => {
-    const product = products.find((entry) => entry.id === item.id);
-    const catalogProduct = catalog[String(item.id)];
+    const productId = item.productId || item.id;
+    const product = products.find((entry) => entry.id === productId);
+    const catalogProduct = catalog[String(productId)];
     const mrp = Number(catalogProduct?.mrp || 0);
     const hasDiscount = mrp > item.price;
     const discountPercent = hasDiscount ? Math.round((1 - item.price / mrp) * 100) : 0;
@@ -107,7 +109,7 @@ export default function Cart() {
                 {catalogProduct.seller?.is_verified && <><BadgeCheck size={12} className="text-[#fa3f5e]" /> · Verified Seller</>}
               </p>
             )}
-            <Link to={`/market/product/${item.id}`} className="text-sm font-bold text-gray-900 dark:text-white break-words hover:text-[#fa3f5e]">{item.name}</Link>
+            <Link to={`/market/product/${productId}`} className="text-sm font-bold text-gray-900 dark:text-white break-words hover:text-[#fa3f5e]">{item.name}</Link>
           </div>
           <div className="text-right shrink-0">
             <p className="text-base font-bold text-gray-900 dark:text-white">{money(item.price)}</p>
@@ -116,10 +118,10 @@ export default function Cart() {
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5 mt-2">
-          {item.variant?.size && <span className="rounded-md bg-gray-50 dark:bg-gray-800 px-2 py-0.5 text-[11px] font-semibold text-gray-600 dark:text-gray-300">Size: {item.variant.size}</span>}
-          {item.variant?.color && (
+          {variantLabel(item.variant) && (
             <span className="flex items-center gap-1.5 rounded-md bg-gray-50 dark:bg-gray-800 px-2 py-0.5 text-[11px] font-semibold text-gray-600 dark:text-gray-300">
-              <span className="w-2.5 h-2.5 rounded-full border border-black/10 shrink-0" style={{ backgroundColor: item.variant.color }} /> Color: {item.variant.color}
+              {(item.variant?.color) && <span className="w-2.5 h-2.5 rounded-full border border-black/10 shrink-0" style={{ backgroundColor: item.variant.color }} />}
+              {variantLabel(item.variant)}
             </span>
           )}
           {hasDiscount && <span className="rounded-md bg-green-50 dark:bg-green-900/20 px-2 py-0.5 text-[11px] font-bold text-green-600 dark:text-green-400">SAVE {discountPercent}%</span>}
