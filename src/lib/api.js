@@ -29,9 +29,16 @@ api.interceptors.response.use(
 	(response) => response,
 	(error) => {
 		if (error.response && error.response.status === 401) {
-			// Handle unauthorized access (e.g., clear token and redirect to login)
+			// Only force a redirect when a session actually existed and got
+			// rejected (expired/revoked token) — a guest browsing a public page
+			// (Home, Reels, Promote, the marketplace) will routinely hit 401s
+			// from auth-only calls like wallet/notifications, and those are
+			// expected, not a reason to yank them to /login.
+			const hadToken = !!localStorage.getItem('token');
 			localStorage.removeItem('token');
-			window.location.href = '/login'; // Force redirect
+			if (hadToken) {
+				window.location.href = '/login'; // Force redirect
+			}
 		}
 		return Promise.reject(error);
 	}

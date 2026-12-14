@@ -182,84 +182,99 @@ const MarketplaceLayout = () => {
             </Link>
           </div>
 
-          {/* Profile — hover/click to reveal Profile / Settings / Logout */}
-          <div
-            className="relative hidden md:block"
-            onMouseEnter={() => setProfileOpen(true)}
-            onMouseLeave={() => setProfileOpen(false)}
-          >
-            <button
-              type="button"
-              aria-expanded={profileOpen}
-              onClick={() => setProfileOpen((open) => !open)}
-              className="flex items-center gap-1.5 p-1 pr-2 rounded-full hover:bg-gray-50 dark:hover:bg-gray-900 transition-colors"
+          {/* Profile — hover/click to reveal Profile / Settings / Logout. A
+              guest (browsing the now-public marketplace pages without
+              logging in) sees a plain Log In link here instead, since
+              there's no account to show a dropdown for. */}
+          {userObject ? (
+            <div
+              className="relative hidden md:block"
+              onMouseEnter={() => setProfileOpen(true)}
+              onMouseLeave={() => setProfileOpen(false)}
             >
-              <span className="w-8 h-8 rounded-full overflow-hidden bg-gray-100 dark:bg-gray-800 flex items-center justify-center shrink-0">
+              <button
+                type="button"
+                aria-expanded={profileOpen}
+                onClick={() => setProfileOpen((open) => !open)}
+                className="flex items-center gap-1.5 p-1 pr-2 rounded-full hover:bg-gray-50 dark:hover:bg-gray-900 transition-colors"
+              >
+                <span className="w-8 h-8 rounded-full overflow-hidden bg-gray-100 dark:bg-gray-800 flex items-center justify-center shrink-0">
+                  {userObject?.avatar_url || userObject?.profile_picture ? (
+                    <img src={userObject.avatar_url || userObject.profile_picture} alt={userObject?.username || 'Profile'} className="w-full h-full object-cover" />
+                  ) : (
+                    <span className="text-[11px] font-bold text-gray-600 dark:text-gray-300">{getInitials(userObject?.full_name || userObject?.name || userObject?.username)}</span>
+                  )}
+                </span>
+                <ChevronDown size={14} className={`text-gray-400 transition-transform ${profileOpen ? 'rotate-180' : ''}`} />
+              </button>
+              {profileOpen && (
+                <div className="absolute right-0 top-full w-48 rounded-2xl border border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-xl p-2 z-50">
+                  <Link to="/profile" onClick={() => setProfileOpen(false)} className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-sm font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">
+                    <UserRound size={16} /> Profile
+                  </Link>
+                  <Link to="/market/my-store" onClick={() => setProfileOpen(false)} className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-sm font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">
+                    <Store size={16} /> My Store
+                  </Link>
+                  <Link to="/market/my-orders" onClick={() => setProfileOpen(false)} className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-sm font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">
+                    <ClipboardList size={16} /> My Orders
+                  </Link>
+                  <div className="my-1 border-t border-gray-100 dark:border-gray-800" />
+                  <Link to="/settings/account" onClick={() => setProfileOpen(false)} className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-sm font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">
+                    <Settings size={16} /> Settings
+                  </Link>
+                  <button type="button" onClick={handleLogout} className="flex w-full items-center gap-2.5 px-2.5 py-2 rounded-xl text-sm font-semibold text-[#fa3f5e] hover:bg-pink-50 dark:hover:bg-pink-900/10 transition-colors">
+                    <LogOut size={16} /> Logout
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : (
+            <Link to="/login" className="hidden md:flex items-center gap-1.5 rounded-full bg-[#fa3f5e] px-4 py-2 text-sm font-bold text-white hover:opacity-90 transition-opacity">
+              Log In
+            </Link>
+          )}
+
+          {/* Profile — mobile */}
+          {userObject ? (
+            <div className="relative md:hidden">
+              <button
+                type="button"
+                aria-expanded={profileOpen}
+                onClick={() => setProfileOpen((open) => !open)}
+                className="flex h-9 w-9 items-center justify-center rounded-full overflow-hidden bg-gray-100 dark:bg-gray-800 shrink-0"
+              >
                 {userObject?.avatar_url || userObject?.profile_picture ? (
                   <img src={userObject.avatar_url || userObject.profile_picture} alt={userObject?.username || 'Profile'} className="w-full h-full object-cover" />
                 ) : (
                   <span className="text-[11px] font-bold text-gray-600 dark:text-gray-300">{getInitials(userObject?.full_name || userObject?.name || userObject?.username)}</span>
                 )}
-              </span>
-              <ChevronDown size={14} className={`text-gray-400 transition-transform ${profileOpen ? 'rotate-180' : ''}`} />
-            </button>
-            {profileOpen && (
-              <div className="absolute right-0 top-full w-48 rounded-2xl border border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-xl p-2 z-50">
-                <Link to="/profile" onClick={() => setProfileOpen(false)} className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-sm font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">
-                  <UserRound size={16} /> Profile
-                </Link>
-                <Link to="/market/my-store" onClick={() => setProfileOpen(false)} className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-sm font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">
-                  <Store size={16} /> My Store
-                </Link>
-                <Link to="/market/my-orders" onClick={() => setProfileOpen(false)} className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-sm font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">
-                  <ClipboardList size={16} /> My Orders
-                </Link>
-                <div className="my-1 border-t border-gray-100 dark:border-gray-800" />
-                <Link to="/settings/account" onClick={() => setProfileOpen(false)} className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-sm font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">
-                  <Settings size={16} /> Settings
-                </Link>
-                <button type="button" onClick={handleLogout} className="flex w-full items-center gap-2.5 px-2.5 py-2 rounded-xl text-sm font-semibold text-[#fa3f5e] hover:bg-pink-50 dark:hover:bg-pink-900/10 transition-colors">
-                  <LogOut size={16} /> Logout
-                </button>
-              </div>
-            )}
-          </div>
-
-          {/* Profile — mobile */}
-          <div className="relative md:hidden">
-            <button
-              type="button"
-              aria-expanded={profileOpen}
-              onClick={() => setProfileOpen((open) => !open)}
-              className="flex h-9 w-9 items-center justify-center rounded-full overflow-hidden bg-gray-100 dark:bg-gray-800 shrink-0"
-            >
-              {userObject?.avatar_url || userObject?.profile_picture ? (
-                <img src={userObject.avatar_url || userObject.profile_picture} alt={userObject?.username || 'Profile'} className="w-full h-full object-cover" />
-              ) : (
-                <span className="text-[11px] font-bold text-gray-600 dark:text-gray-300">{getInitials(userObject?.full_name || userObject?.name || userObject?.username)}</span>
+              </button>
+              {profileOpen && (
+                <div className="absolute right-0 top-full mt-1 w-48 rounded-2xl border border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-xl p-2 z-50">
+                  <Link to="/profile" onClick={() => setProfileOpen(false)} className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-sm font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">
+                    <UserRound size={16} /> Profile
+                  </Link>
+                  <Link to="/market/my-store" onClick={() => setProfileOpen(false)} className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-sm font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">
+                    <Store size={16} /> My Store
+                  </Link>
+                  <Link to="/market/my-orders" onClick={() => setProfileOpen(false)} className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-sm font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">
+                    <ClipboardList size={16} /> My Orders
+                  </Link>
+                  <div className="my-1 border-t border-gray-100 dark:border-gray-800" />
+                  <Link to="/settings/account" onClick={() => setProfileOpen(false)} className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-sm font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">
+                    <Settings size={16} /> Settings
+                  </Link>
+                  <button type="button" onClick={handleLogout} className="flex w-full items-center gap-2.5 px-2.5 py-2 rounded-xl text-sm font-semibold text-[#fa3f5e] hover:bg-pink-50 dark:hover:bg-pink-900/10 transition-colors">
+                    <LogOut size={16} /> Logout
+                  </button>
+                </div>
               )}
-            </button>
-            {profileOpen && (
-              <div className="absolute right-0 top-full mt-1 w-48 rounded-2xl border border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-xl p-2 z-50">
-                <Link to="/profile" onClick={() => setProfileOpen(false)} className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-sm font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">
-                  <UserRound size={16} /> Profile
-                </Link>
-                <Link to="/market/my-store" onClick={() => setProfileOpen(false)} className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-sm font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">
-                  <Store size={16} /> My Store
-                </Link>
-                <Link to="/market/my-orders" onClick={() => setProfileOpen(false)} className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-sm font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">
-                  <ClipboardList size={16} /> My Orders
-                </Link>
-                <div className="my-1 border-t border-gray-100 dark:border-gray-800" />
-                <Link to="/settings/account" onClick={() => setProfileOpen(false)} className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-sm font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">
-                  <Settings size={16} /> Settings
-                </Link>
-                <button type="button" onClick={handleLogout} className="flex w-full items-center gap-2.5 px-2.5 py-2 rounded-xl text-sm font-semibold text-[#fa3f5e] hover:bg-pink-50 dark:hover:bg-pink-900/10 transition-colors">
-                  <LogOut size={16} /> Logout
-                </button>
-              </div>
-            )}
-          </div>
+            </div>
+          ) : (
+            <Link to="/login" className="flex h-9 items-center justify-center rounded-full bg-[#fa3f5e] px-3 text-xs font-bold text-white md:hidden">
+              Log In
+            </Link>
+          )}
         </div>
       </div>
       <Outlet />

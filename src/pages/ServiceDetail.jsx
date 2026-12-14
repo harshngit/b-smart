@@ -18,6 +18,7 @@ import addressService from '../services/addressService';
 import { fetchWallet } from '../store/walletSlice';
 import { addItem as addToServiceCart } from '../store/serviceCartSlice';
 import PaymentSplitSlider from '../components/PaymentSplitSlider';
+import GoogleAdUnit from '../components/ads/GoogleAdUnit';
 
 const panel = 'rounded-xl border border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-sm';
 const primary = 'rounded-lg bg-gradient-to-r from-insta-purple via-insta-pink to-insta-orange text-white text-sm font-semibold disabled:opacity-40 disabled:cursor-not-allowed';
@@ -347,6 +348,7 @@ function BookingPage({ service }) {
             </div>
           </section>
         )}
+        {!canUseStoreLinks && <GoogleAdUnit className="rounded-2xl overflow-hidden" />}
       </main>
       <aside className={`${panel} p-4 lg:sticky lg:top-6 min-w-0`}>
         {canUseStoreLinks ? (

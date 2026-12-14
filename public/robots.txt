@@ -23,4 +23,4 @@ Disallow: /ads-management
 User-agent: Mediapartners-Google
 Allow: /
 
-Sitemap: https://bsmart.social/sitemap.xml
+Sitemap: https://bebsmart.online/sitemap.xml

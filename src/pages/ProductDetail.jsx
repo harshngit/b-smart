@@ -10,6 +10,7 @@ import { CATEGORY_STYLE } from '../data/marketplaceCategoryStyle';
 import useMarketplaceWishlist from '../hooks/useMarketplaceWishlist';
 import influencerProductService from '../services/influencerProductService';
 import { swatchHexFor, displayColorName } from '../utils/colorNames';
+import GoogleAdUnit from '../components/ads/GoogleAdUnit';
 import { ProductCard } from './Market';
 
 const AccordionRow = ({ title, children, defaultOpen = false }) => {
@@ -479,6 +480,8 @@ const ProductDetail = () => {
           </div>
         </section>
       )}
+
+      {!canUseStoreLinks && <GoogleAdUnit className="mt-8 rounded-2xl overflow-hidden" />}
 
       {similarProducts.length > 0 && (
         <section className="mt-8">

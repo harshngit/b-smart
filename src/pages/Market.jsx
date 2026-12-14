@@ -15,6 +15,7 @@ import MarketplaceHeroCarousel from '../components/MarketplaceHeroCarousel';
 import { listHeroSlides } from '../services/marketplaceHeroSlideService';
 import { listCategories } from '../services/marketplaceCategoryService';
 import { Dropdown } from '../components/productForm/ProductFormFields';
+import GoogleAdUnit from '../components/ads/GoogleAdUnit';
 import influencerProductService from '../services/influencerProductService';
 import influencerServiceService from '../services/influencerServiceService';
 import api from '../lib/api';
@@ -894,6 +895,8 @@ const Market = () => {
       )}
 
       {promoBannersLoading ? <PromoBannersSkeleton /> : <MarketplacePromoBanners banners={promoBanners} />}
+
+      <GoogleAdUnit className="mb-10 rounded-2xl overflow-hidden" />
 
       {/* Popular Services — one real representative listing per service
           category actually on the platform, with its real price. */}

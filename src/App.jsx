@@ -233,16 +233,21 @@ function App() {
           {/* Marketplace (buyer side) — own layout with a back-button navbar
               instead of the main app Sidebar, same idea as My Store's layout. */}
           <Route element={<MarketplaceLayout />}>
-            <Route path="/market"           element={<ProtectedRoute><Market /></ProtectedRoute>} />
+            {/* Public — browsable without login (for AdSense/SEO crawlability
+                and so guests can window-shop before signing up). Buying,
+                messaging, posting, and anything else account-specific stays
+                behind ProtectedRoute below. */}
+            <Route path="/market"           element={<Market />} />
+            <Route path="/market/products" element={<ProductsPage />} />
+            <Route path="/market/services" element={<ServicesPage />} />
+            <Route path="/market/category/:categoryName" element={<CategoryPage />} />
+            <Route path="/market/tag/:tagName" element={<TagPage />} />
+            <Route path="/market/product/:productId" element={<ProductDetail />} />
+            <Route path="/market/service/:serviceId" element={<ServiceDetail />} />
+
             <Route path="/market/my-orders" element={<ProtectedRoute><MyOrders /></ProtectedRoute>} />
             <Route path="/market/my-orders/:orderId" element={<ProtectedRoute><OrderDetail /></ProtectedRoute>} />
             <Route path="/market/wishlist" element={<ProtectedRoute><Wishlist /></ProtectedRoute>} />
-            <Route path="/market/products" element={<ProtectedRoute><ProductsPage /></ProtectedRoute>} />
-            <Route path="/market/services" element={<ProtectedRoute><ServicesPage /></ProtectedRoute>} />
-            <Route path="/market/category/:categoryName" element={<ProtectedRoute><CategoryPage /></ProtectedRoute>} />
-            <Route path="/market/tag/:tagName" element={<ProtectedRoute><TagPage /></ProtectedRoute>} />
-            <Route path="/market/product/:productId" element={<ProtectedRoute><ProductDetail /></ProtectedRoute>} />
-            <Route path="/market/service/:serviceId" element={<ProtectedRoute><ServiceDetail /></ProtectedRoute>} />
             <Route path="/market/service-cart" element={<ProtectedRoute><ServiceCart /></ProtectedRoute>} />
             <Route path="/market/service-checkout" element={<ProtectedRoute><ServiceCheckout /></ProtectedRoute>} />
             <Route path="/cart"             element={<ProtectedRoute><Cart /></ProtectedRoute>} />

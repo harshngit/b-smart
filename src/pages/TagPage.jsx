@@ -9,6 +9,7 @@ import influencerServiceService from '../services/influencerServiceService';
 import { listTags } from '../services/marketplaceTagService';
 import { ProductCard, ServiceCard } from './Market';
 import { Dropdown } from '../components/productForm/ProductFormFields';
+import GoogleAdUnit from '../components/ads/GoogleAdUnit';
 
 const RATING_OPTIONS = ['Any rating', '3+', '4+', '4.5+'];
 const SORT_OPTIONS = ['Recommended', 'Price: Low to high', 'Price: High to low', 'Top rated'];
@@ -324,6 +325,8 @@ export default function TagPage() {
                 : <ServiceCard key={`service-${data.id}`} service={data} showType isFavorite={isSaved('service', data.id)} onToggleFavorite={() => toggle('service', data.id)} layout={viewMode} />
             ))}
           </div>
+
+          <GoogleAdUnit className="my-6 rounded-2xl overflow-hidden" />
 
           <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 text-xs text-gray-500 dark:text-gray-400">
