@@ -1111,7 +1111,7 @@ export default function VendorProfile() {
   const tabContent = [<CompanyInfo />, <PrimaryContact />, <SalesOfficer />];
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-black font-sans transition-colors duration-300">
+    <div className="min-h-screen bg-page dark:bg-black font-sans transition-colors duration-300">
 
       {/* Desktop layout */}
       <div className="hidden md:block max-w-7xl mx-auto p-6 md:p-8">

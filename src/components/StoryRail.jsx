@@ -90,7 +90,7 @@ const StoryRail = () => {
   return (
     <>
       {/* ── Story Rail ── */}
-      <div className="bg-white dark:bg-black py-3">
+      <div className="bg-white dark:bg-black md:bg-transparent md:dark:bg-transparent py-3">
         <div className="flex gap-3 overflow-x-auto px-4 no-scrollbar pb-1 xl:px-0">
           {stories.length === 0 && (
             <div className="flex items-center gap-2 text-gray-400 dark:text-gray-600 py-1 px-1">

@@ -404,10 +404,10 @@ const PromoteCard = ({ item, onOpenDetail }) => {
   };
 
   return (
-    <div className="relative bg-white dark:bg-black mb-4 border-b border-gray-200 dark:border-gray-800 pb-4 md:rounded-lg md:border max-w-[650px] mx-auto">
+    <div className="relative bg-white dark:bg-[#121212] mb-4 border-b border-gray-200 dark:border-gray-800 pb-4 md:rounded-lg md:border max-w-[650px] mx-auto">
 
       {/* ── Header — same as PostCard ── */}
-      <div className="relative z-10 flex items-center justify-between bg-white dark:bg-black p-3">
+      <div className="relative z-10 flex items-center justify-between bg-white dark:bg-[#121212] p-3">
         <div className="flex items-center gap-2.5 min-w-0">
           <Link to={profilePath} className="flex-shrink-0 w-9 h-9 rounded-full block">
             <div className="w-full h-full rounded-full bg-gray-100 dark:bg-gray-800">

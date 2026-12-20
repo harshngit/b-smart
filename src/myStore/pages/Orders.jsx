@@ -193,7 +193,7 @@ export default function StoreOrders() {
 
   if (orderId) {
     return (
-      <div className="max-w-[1280px] ml-auto px-4 md:px-8 pb-10">
+      <div className="max-w-[1280px] mx-auto px-4 md:px-8 pb-10">
         <div className="mb-5 pt-6">
           <Link to={closeTo} className="inline-flex items-center gap-2 rounded-lg px-1 py-1 text-xs font-bold text-[#d90445] transition hover:text-[#fa3f5e]">
             <ChevronLeft size={14} />
@@ -219,7 +219,7 @@ export default function StoreOrders() {
   }
 
   return (
-    <div className="max-w-[1280px] ml-auto px-4 md:px-8 pt-6 pb-10">
+    <div className="max-w-[1280px] mx-auto px-4 md:px-8 pt-6 pb-10">
       <div>
         <section className="min-w-0" aria-label="Orders">
           <div className="flex flex-wrap items-start justify-between gap-3 mb-5">

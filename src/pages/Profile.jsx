@@ -1697,7 +1697,7 @@ const Profile = () => {
     };
 
     return (
-        <div className="min-h-screen bg-white dark:bg-black md:bg-gray-50 md:dark:bg-black overflow-x-hidden max-w-[1300px] ml-auto">
+        <div className="min-h-screen bg-white dark:bg-black md:bg-page md:dark:bg-black overflow-x-hidden max-w-[1300px] mx-auto">
             {rewardToast && (
                 <div className={`fixed top-20 right-4 z-[80] rounded-xl border px-4 py-3 text-sm font-semibold shadow-lg animate-in fade-in slide-in-from-right-4 duration-300 ${
                     rewardToast.type === 'success'
@@ -1969,7 +1969,7 @@ const Profile = () => {
 
 
             {/* DESKTOP — three-column layout */}
-            <div className="hidden md:flex h-[calc(100vh-0px)] bg-gray-50 dark:bg-black gap-4 px-4 pt-4 overflow-hidden">
+            <div className="hidden md:flex h-[calc(100vh-0px)] bg-page dark:bg-black gap-4 px-4 pt-4 overflow-hidden">
 
                 {/* ── Column 1: profile info ────────────────────────────────── */}
                 <div className="w-[300px] shrink-0 overflow-y-auto pb-6 space-y-3 scrollbar-hide">

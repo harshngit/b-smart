@@ -91,7 +91,7 @@ export default function AdminOrderDetail() {
   }
   if (!order) {
     return (
-      <div className="max-w-[1450px] ml-auto px-4 md:px-8 pt-6">
+      <div className="max-w-[1450px] mx-auto px-4 md:px-8 pt-6">
         <Link to="/admin/orders" className="inline-flex items-center gap-2 text-sm font-semibold text-[#fa3f5e]"><ArrowLeft size={16} /> Back to orders</Link>
         {error && <p role="alert" className="mt-4 text-sm text-red-600">{error}</p>}
       </div>
@@ -101,7 +101,7 @@ export default function AdminOrderDetail() {
   const canCancel = CANCELLABLE.includes(order.status);
 
   return (
-    <div className="max-w-[1450px] ml-auto px-4 md:px-8 pt-6 pb-10 space-y-5">
+    <div className="max-w-[1450px] mx-auto px-4 md:px-8 pt-6 pb-10 space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link to="/admin/orders" className="inline-flex items-center gap-2 text-sm font-semibold text-[#fa3f5e]"><ArrowLeft size={16} /> Back to orders</Link>
         <button type="button" onClick={load} className="text-xs font-semibold text-[#fa3f5e]">Refresh</button>

@@ -68,7 +68,7 @@ const MarketplaceLayout = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-black">
+    <div className="min-h-screen bg-page dark:bg-black">
       <div className="sticky top-0 z-40 bg-white dark:bg-black border-b border-gray-100 dark:border-gray-800">
         <div className="flex items-center gap-4 h-16 px-4 max-w-[1300px] mx-auto">
 

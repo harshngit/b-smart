@@ -214,7 +214,7 @@ export default function StoreProfile() {
   };
 
   return (
-    <div className="box-border w-full max-w-[1280px] ml-auto px-4 md:px-8 pt-6 pb-10">
+    <div className="box-border w-full max-w-[1280px] mx-auto px-4 md:px-8 pt-6 pb-10">
       <SubscriptionTrialModal />
       <div className={`grid grid-cols-1 min-[900px]:grid-cols-[minmax(0,1fr)_210px] min-[1200px]:grid-cols-[minmax(0,1fr)_240px] gap-4 items-start`}>
         <main className="min-w-0">

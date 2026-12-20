@@ -586,7 +586,7 @@ export default function VendorPublicProfile() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-950 font-sans">
+    <div className="min-h-screen bg-page dark:bg-gray-950 font-sans">
 
       {/* Back button — desktop only */}
       <div className="absolute top-0 left-0 right-0 z-50 pointer-events-none hidden sm:block">

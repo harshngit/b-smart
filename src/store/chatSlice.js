@@ -18,10 +18,14 @@ const chatSlice = createSlice({
   reducers: {
     setConversations: (state, action) => {
       state.conversations = Array.isArray(action.payload) ? action.payload : [];
-      state.unreadCounts = state.conversations.reduce((acc, conversation) => {
+      const listCounts = state.conversations.reduce((acc, conversation) => {
         acc[conversation._id] = Number(conversation.unreadCount || 0);
         return acc;
       }, {});
+      // A requests list holds only requests: keep the other chats' unread counts.
+      state.unreadCounts = state.listType === 'requests'
+        ? { ...state.unreadCounts, ...listCounts }
+        : listCounts;
     },
     setActiveConversation: (state, action) => {
       state.activeConversation = action.payload || null;
@@ -54,6 +58,9 @@ const chatSlice = createSlice({
     },
     setHasMore: (state, action) => {
       state.hasMore = Boolean(action.payload);
+    },
+    setConversationListType: (state, action) => {
+      state.listType = action.payload;
     },
     setIsLoadingConversations: (state, action) => {
       state.isLoadingConversations = Boolean(action.payload);
@@ -155,6 +162,7 @@ export const {
   setPage,
   setHasMore,
   setIsLoadingConversations,
+  setConversationListType,
   setIsLoadingMessages,
   setTypingUser,
   setUnreadCount,

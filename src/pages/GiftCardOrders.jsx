@@ -411,7 +411,7 @@ export default function GiftCardOrders() {
   useEffect(() => { fetchOrders(); }, [fetchOrders]);
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-[#0a0a0a] lg:max-w-[1100px]  lg:mx-auto w-[85%]  pb-28">
+    <div className="min-h-screen bg-page dark:bg-[#0a0a0a] lg:max-w-[1100px]  lg:mx-auto w-[85%]  pb-28">
 
       {/* ── Sticky header ── */}
       <div className="sticky top-0 z-20 bg-white/95 dark:bg-[#0a0a0a]/95 backdrop-blur-sm border-b border-gray-100 dark:border-white/[0.06] px-4 pt-3 pb-2">

@@ -49,6 +49,7 @@ import {
   setConversations,
   setHasMore,
   setIsLoadingConversations,
+  setConversationListType,
   setIsLoadingMessages,
   setMessages,
   setPage,
@@ -388,7 +389,7 @@ const TypingIndicator = () => (
   <div className="mb-3 flex items-end gap-2">
     <div className="w-7 h-7 flex-shrink-0" />
     <div
-      className="flex items-center gap-1.5 rounded-2xl rounded-bl-md bg-gray-100 dark:bg-[#262626] px-4 py-3 border border-gray-200 dark:border-white/5"
+      className="flex items-center gap-1.5 rounded-2xl rounded-bl-md bg-white dark:bg-[#262626] px-4 py-3 border border-gray-200 dark:border-white/5"
       style={{ minWidth: '60px' }}
     >
       <span className="typing-dot bg-gray-400 dark:bg-gray-500" style={{ animationDelay: '0ms' }} />
@@ -929,7 +930,9 @@ export default function ChatPage() {
   const messagesRef = useRef([]);
   const unreadCountsRef = useRef({});
   const currentUserIdRef = useRef('');
-  const fetchConversationsPromiseRef = useRef(null);
+  const fetchConversationsPromiseRef = useRef({}); // in-flight request per tab
+  const conversationCacheRef = useRef({}); // last loaded list per tab
+  const conversationTypeRef = useRef('normal');
   const activatingConversationRef = useRef({ conversationId: '', promise: null });
   // Set right before an in-app click navigates to /messages/:id, so the
   // conversationIdFromUrl effect below (meant for page load / tab switches)
@@ -1050,6 +1053,16 @@ export default function ChatPage() {
   const totalUnreadMessages = Object.values(unreadCounts).reduce((sum, count) => sum + Number(count || 0), 0);
 
   useEffect(() => { activeConversationIdRef.current = activeId; }, [activeId]);
+  useEffect(() => {
+    conversationTypeRef.current = conversationType;
+    dispatch(setConversationListType(conversationType === 'requests' ? 'requests' : 'normal'));
+  }, [conversationType, dispatch]);
+  useEffect(() => () => { dispatch(setConversationListType('normal')); }, [dispatch]);
+  // Load calls up front so the Calls tab is ready when clicked.
+  useEffect(() => {
+    loadCallHistory(1);
+    loadGroupCallHistory(1);
+  }, [loadCallHistory, loadGroupCallHistory]);
   useEffect(() => { messagesRef.current = messages; }, [messages]);
   useEffect(() => { unreadCountsRef.current = unreadCounts; }, [unreadCounts]);
   useEffect(() => { currentUserIdRef.current = currentUserId; }, [currentUserId]);
@@ -1150,6 +1163,13 @@ export default function ChatPage() {
   const switchConversationType = useCallback((type) => {
     if (type === conversationType) return;
     setConversationType(type);
+    dispatch(setConversationListType(type === 'requests' ? 'requests' : 'normal'));
+    if (type !== 'calls') {
+      // Swap to the new tab's list in the same render, so old rows never linger.
+      const cached = conversationCacheRef.current[type];
+      dispatch(setConversations(cached || []));
+      dispatch(setIsLoadingConversations(!cached));
+    }
     dispatch(setActiveConversation(null));
     dispatch(setMessages([]));
     navigate('/messages');
@@ -1237,15 +1257,20 @@ export default function ChatPage() {
   }, [currentUserId]);
 
   const fetchConversations = useCallback(async () => {
-    if (fetchConversationsPromiseRef.current) {
-      return fetchConversationsPromiseRef.current;
+    if (fetchConversationsPromiseRef.current[conversationType]) {
+      return fetchConversationsPromiseRef.current[conversationType];
     }
 
     // No conversations to load for the Calls tab — it has its own history loader (loadCallHistory).
     if (conversationType === 'calls') return [];
 
     const request = (async () => {
-      dispatch(setIsLoadingConversations(true));
+      // Skeleton only the first time; later the cached list stays on screen
+      // while it refreshes in the background.
+      const cached = conversationCacheRef.current[conversationType];
+      if (!cached) dispatch(setIsLoadingConversations(true));
+      // A reply for a tab the user has already left must not overwrite the list.
+      const isStillOpen = () => conversationTypeRef.current === conversationType;
       try {
         let ordered = [];
         if (conversationType === 'normal') {
@@ -1258,28 +1283,34 @@ export default function ChatPage() {
           const outgoingRequests = requestsList.filter((conversation) => isOutgoingPendingRequest(conversation, currentUserId));
           const incoming = requestsList.filter((conversation) => isConversationRequestForMe(conversation, currentUserId));
           setIncomingRequestsCount(incoming.length);
+          // Already downloaded, so the Requests tab can open instantly.
+          conversationCacheRef.current.requests = sortConversations([...requestsList]);
           ordered = sortConversations(mergeUniqueConversations(normalList, outgoingRequests));
         } else {
           const requestOnly = await chatService.getConversations(conversationType);
           ordered = sortConversations(requestOnly || []);
         }
-        dispatch(setConversations(ordered));
-        refreshOnlineUsers(ordered);
+        conversationCacheRef.current[conversationType] = ordered;
+        if (isStillOpen()) {
+          dispatch(setConversations(ordered));
+          refreshOnlineUsers(ordered);
+        }
         return ordered;
       } catch (error) {
         console.error('Failed to load conversations:', error);
-        dispatch(setConversations([]));
-        setOnlineUserIds([]);
+        if (cached) return cached;
+        if (isStillOpen()) {
+          dispatch(setConversations([]));
+          setOnlineUserIds([]);
+        }
         return [];
       } finally {
-        dispatch(setIsLoadingConversations(false));
-        if (fetchConversationsPromiseRef.current === request) {
-          fetchConversationsPromiseRef.current = null;
-        }
+        if (isStillOpen()) dispatch(setIsLoadingConversations(false));
+        delete fetchConversationsPromiseRef.current[conversationType];
       }
     })();
 
-    fetchConversationsPromiseRef.current = request;
+    fetchConversationsPromiseRef.current[conversationType] = request;
     return request;
   }, [conversationType, currentUserId, dispatch, refreshOnlineUsers]);
 
@@ -2023,7 +2054,7 @@ export default function ChatPage() {
 
     const bubbleClass = mine
       ? 'bg-[#7C3AED] rounded-[22px] rounded-br-md shadow-sm'
-      : 'bg-gray-100 dark:bg-[#262626] rounded-[22px] rounded-bl-md border border-gray-200 dark:border-white/5 shadow-sm';
+      : 'bg-white dark:bg-[#262626] rounded-[22px] rounded-bl-md border border-gray-200 dark:border-white/5 shadow-sm';
     const mediaFrameClass = mine
       ? 'overflow-hidden rounded-[22px] rounded-br-md shadow-sm bg-transparent max-w-[200px] sm:max-w-[230px]'
       : 'overflow-hidden rounded-[22px] rounded-bl-md shadow-sm bg-transparent max-w-[200px] sm:max-w-[230px]';
@@ -2424,7 +2455,7 @@ export default function ChatPage() {
   }, [currentUserId, messages, otherUserId]);
 
   return (
-    <div className="h-[100dvh] bg-white dark:bg-black text-gray-900 dark:text-white md:h-screen max-w-[1300px] ml-auto">
+    <div className="h-[100dvh] bg-white dark:bg-black text-gray-900 dark:text-white md:h-screen max-w-[1300px] mx-auto">
       <div className="flex h-full">
 
         {/* ═══════════════════════════════════════════════════════════
@@ -2435,12 +2466,12 @@ export default function ChatPage() {
           h-full w-full flex-shrink-0 flex-col
           bg-white dark:bg-black text-gray-900 dark:text-white
           md:flex md:w-[40%]
-          md:bg-gray-50/50 md:dark:bg-[#0a0a0a]
-          md:border-r md:border-gray-100 md:dark:border-white/10
+          md:bg-white md:dark:bg-[#0a0a0a]
+          md:border-r md:border-gray-200 md:dark:border-white/10
         `}>
 
           {/* ── Mobile top bar: back + username + compose ── */}
-          <div className={`${isRequestsView ? 'hidden' : 'px-4 pb-2 pt-3 md:hidden'}`}>
+          <div className="px-4 pb-2 pt-3 md:hidden">
             <div className="flex items-center justify-between">
               {/* Back arrow */}
               <button
@@ -2472,7 +2503,7 @@ export default function ChatPage() {
           </div>
 
           {/* ── Desktop top bar ── */}
-          <div className={`${isRequestsView ? 'hidden' : 'hidden md:block px-5 py-5 border-b border-gray-100 dark:border-white/10'}`}>
+          <div className="hidden md:block px-5 py-5 border-b border-gray-100 dark:border-white/10">
             <div className="flex items-center justify-between mb-4">
               <h1 className="text-xl font-bold text-gray-900 dark:text-white">{currentUserLabel}</h1>
               <button type="button" onClick={handleOpenGroupModal} className="text-gray-500 hover:text-gray-900 dark:hover:text-white transition">
@@ -2481,7 +2512,7 @@ export default function ChatPage() {
             </div>
 
             {/* Desktop search */}
-            <div className="flex items-center gap-3 rounded-full bg-white border border-gray-200 dark:bg-[#111111] dark:border-transparent px-4 py-2.5 text-sm text-gray-400 shadow-sm focus-within:border-gray-300 dark:focus-within:border-white/20 transition-colors">
+            <div className="flex items-center gap-3 rounded-full bg-gray-100 border border-gray-200 dark:bg-[#111111] dark:border-transparent px-4 py-2.5 text-sm text-gray-400 focus-within:bg-white focus-within:border-gray-300 dark:focus-within:border-white/20 transition-colors">
               <Search size={17} className="text-gray-400 dark:text-gray-500" />
               <input
                 value={search}
@@ -2493,7 +2524,7 @@ export default function ChatPage() {
           </div>
 
           {/* ── Mobile search bar ── */}
-          <div className={`${isRequestsView ? 'hidden' : 'px-4 pt-2 pb-3 md:hidden'}`}>
+          <div className="px-4 pt-2 pb-3 md:hidden">
             <div className="flex items-center gap-3 rounded-[12px] bg-gray-100 dark:bg-[#1c1c1e] px-4 py-2.5 text-sm text-gray-500 dark:text-white/50">
               <Search size={16} className="shrink-0 text-gray-400 dark:text-white/40" />
               <input
@@ -2506,7 +2537,7 @@ export default function ChatPage() {
           </div>
 
           {/* ── Online users horizontal row (mobile + desktop) ── */}
-          <div className={`${isRequestsView ? 'hidden' : 'flex gap-4 overflow-x-auto px-4 pb-3 pt-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden md:px-5 md:pb-4 md:pt-3'}`}>
+          <div className="flex gap-4 overflow-x-auto px-4 pb-3 pt-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden md:px-5 md:pb-4 md:pt-3">
             {onlineConversations.map((conversation) => {
               const user = otherParticipant(conversation, currentUserId);
               const unread = unreadCounts[conversation._id] ?? conversation.unreadCount ?? 0;
@@ -2583,7 +2614,7 @@ export default function ChatPage() {
           </div>
 
           {/* ── Messages label row ── */}
-          <div className={`${isRequestsView ? 'hidden' : 'flex items-center justify-between px-4 pb-2 pt-3 md:px-5 md:pb-3 md:pt-4'}`}>
+          <div className="flex items-center justify-between px-4 pb-2 pt-3 md:px-5 md:pb-3 md:pt-4">
             <div className="flex items-center gap-3">
               {[
                 { key: 'normal', label: 'Messages', count: totalUnreadMessages },
@@ -2614,38 +2645,10 @@ export default function ChatPage() {
           {/* ── Conversation list ── */}
           {isRequestsView ? (
             <>
-              <div className="px-4 pb-3 pt-4 md:hidden">
-                <div className="flex items-center gap-3">
-                  <button
-                    type="button"
-                    onClick={() => switchConversationType('normal')}
-                    className="flex h-9 w-9 items-center justify-center rounded-full text-gray-900 dark:text-white transition hover:bg-gray-100 dark:hover:bg-white/10"
-                    aria-label="Back to messages"
-                  >
-                    <ChevronLeft size={22} strokeWidth={2.5} />
-                  </button>
-                  <p className="text-[26px] font-bold tracking-tight text-gray-900 dark:text-white">Message requests</p>
-                </div>
-              </div>
-
-              <div className="hidden border-b border-gray-100 px-5 py-5 dark:border-white/10 md:block">
-                <div className="flex items-center gap-3">
-                  <button
-                    type="button"
-                    onClick={() => switchConversationType('normal')}
-                    className="rounded-full p-2 text-gray-500 transition hover:bg-gray-100 hover:text-gray-900 dark:hover:bg-white/5 dark:hover:text-white"
-                    aria-label="Back to messages"
-                  >
-                    <ChevronLeft size={20} />
-                  </button>
-                  <h1 className="text-[18px] font-bold text-gray-900 dark:text-white">Message requests</h1>
-                </div>
-              </div>
-
               <div className="px-4 py-4 md:px-5">
                 <button
                   type="button"
-                  className="flex w-full items-center justify-between rounded-[18px] bg-gray-50 dark:bg-white/5 px-4 py-4 text-left transition hover:bg-gray-100 dark:hover:bg-white/[0.08] md:bg-white md:hover:bg-gray-50 md:dark:bg-[#111111] md:dark:hover:bg-[#151515]"
+                  className="flex w-full items-center justify-between rounded-[18px] bg-gray-50 dark:bg-white/5 px-4 py-4 text-left transition hover:bg-gray-100 dark:hover:bg-white/[0.08] md:bg-gray-50 md:hover:bg-gray-100 md:dark:bg-[#111111] md:dark:hover:bg-[#151515]"
                 >
                   <div className="flex items-center gap-3">
                     <div className="flex h-14 w-14 items-center justify-center rounded-full bg-gray-100 dark:bg-white/10 md:bg-gray-100 md:dark:bg-white/5">
@@ -2663,6 +2666,7 @@ export default function ChatPage() {
           ) : null}
 
           <div className="flex-1 overflow-y-auto px-2 pb-6 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+            <div key={conversationType} className="animate-in fade-in duration-200">
             {isCallsView ? (
               <CallHistoryList
                 calls={filteredCallHistory}
@@ -2705,8 +2709,8 @@ export default function ChatPage() {
                     onClick={() => setConversationAsActive(conversation)}
                     className={`flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition-all
                       ${active
-                        ? 'bg-gray-100 dark:bg-white/5 md:bg-white md:shadow-sm md:border md:border-gray-100 md:dark:bg-[#141414] md:dark:border-white/5'
-                        : 'hover:bg-gray-50 dark:hover:bg-white/[0.04] md:hover:bg-white/70 border border-transparent'
+                        ? 'bg-gray-100 dark:bg-white/5 md:bg-[#F0F2F5] md:shadow-[inset_3px_0_0_#7C3AED] md:border md:border-gray-200 md:dark:bg-[#141414] md:dark:border-white/5'
+                        : 'hover:bg-gray-50 dark:hover:bg-white/[0.04] md:hover:bg-gray-50 border border-transparent'
                       }
                     `}
                   >
@@ -2797,6 +2801,7 @@ export default function ChatPage() {
                 </p>
               </div>
             )}
+            </div>
           </div>
           {isRequestsView ? (
             <div className="border-t border-gray-100 dark:border-white/10 px-5 py-4 text-center">
@@ -2813,7 +2818,7 @@ export default function ChatPage() {
         {/* ═══════════════════════════════════════════════════════════
             CHAT SECTION — unchanged, same as original
             ═══════════════════════════════════════════════════════════ */}
-        <section className={`${!activeId && !isRequestsView && !isCallsView ? 'hidden' : 'flex'} min-w-0 flex-1 flex-col bg-white dark:bg-black overflow-hidden relative md:flex`}>
+        <section className={`${!activeId && !isRequestsView && !isCallsView ? 'hidden' : 'flex'} min-w-0 flex-1 flex-col bg-[#F0F2F5] dark:bg-black overflow-hidden relative md:flex`}>
           {!activeConversation ? (
             <div className="flex flex-1 flex-col items-center justify-center px-6 text-center animate-in fade-in duration-500">
               <div className="flex h-24 w-24 items-center justify-center rounded-full border-2 border-gray-100 bg-gray-50/50 shadow-sm dark:border-white/10 dark:bg-[#0a0a0a]">
@@ -2841,7 +2846,7 @@ export default function ChatPage() {
             </div>
           ) : (
             <>
-              <header className="flex items-center gap-3 border-b border-gray-100 dark:border-white/10 px-4 py-3 bg-white/80 dark:bg-black/80 backdrop-blur-md z-10 sticky top-0">
+              <header className="flex items-center gap-3 border-b border-gray-200 dark:border-white/10 px-4 py-3 shadow-sm bg-white dark:bg-black/80 backdrop-blur-md z-10 sticky top-0">
                 <button
                   onClick={closeActiveChat}
                   className="md:hidden p-1 rounded-full hover:bg-gray-100 dark:hover:bg-white/10"
@@ -3035,7 +3040,7 @@ export default function ChatPage() {
                       if (item.type === 'separator') {
                         return (
                           <div key={item.id} className="my-6 flex justify-center">
-                            <span className="rounded-full bg-gray-50 dark:bg-[#111111] border border-gray-100 dark:border-white/5 px-4 py-1 text-[10px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest">
+                            <span className="rounded-full bg-white dark:bg-[#111111] border border-gray-200 dark:border-white/5 px-4 py-1 text-[10px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest">
                               {item.label}
                             </span>
                           </div>
@@ -3176,7 +3181,7 @@ export default function ChatPage() {
                 </div>
               ) : null}
 
-              <div className="border-t border-gray-100 dark:border-white/10 px-4 py-4 flex-shrink-0 bg-white dark:bg-black">
+              <div className="border-t border-gray-200 dark:border-white/10 px-4 py-4 flex-shrink-0 bg-white dark:bg-black">
                 <div ref={emojiPickerRef} className="relative">
                   {showEmojiPicker && (
                     <div className="absolute bottom-full left-0 mb-3 z-[120] max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-gray-200 dark:border-white/10 shadow-2xl">
@@ -3192,7 +3197,7 @@ export default function ChatPage() {
                       />
                     </div>
                   )}
-                  <div className="flex items-end gap-2 rounded-[28px] bg-gray-50 dark:bg-[#111111] border border-gray-200 dark:border-white/5 px-3 py-2 min-h-[52px] shadow-sm focus-within:shadow-md focus-within:border-gray-300 dark:focus-within:border-white/20 transition-all">
+                  <div className="flex items-end gap-2 rounded-[28px] bg-gray-100 dark:bg-[#111111] border border-gray-200 dark:border-white/5 px-3 py-2 min-h-[52px] shadow-sm focus-within:shadow-md focus-within:border-gray-300 dark:focus-within:border-white/20 transition-all">
                     {!isRecording ? (
                       <>
                         <button

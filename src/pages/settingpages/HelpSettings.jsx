@@ -888,7 +888,7 @@ const HelpSettings = () => {
   // Sub-panel: query detail
   if (activeQueryId) {
     return (
-      <div className="min-h-screen bg-gray-50 dark:bg-black pb-24">
+      <div className="min-h-screen bg-page dark:bg-black pb-24">
         <div className="sticky top-0 bg-white dark:bg-black border-b border-gray-100 dark:border-gray-800 px-4 py-3 flex items-center justify-between z-40">
           <button onClick={() => setActiveQueryId(null)} className="text-gray-800 dark:text-white p-1"><ArrowLeft size={22} /></button>
           <h1 className="text-base font-semibold dark:text-white">Query Detail</h1>
@@ -908,7 +908,7 @@ const HelpSettings = () => {
       : activePanel === 'content-reports' ? 'My Content Reports'
       : 'FAQs';
     return (
-      <div className="min-h-screen bg-gray-50 dark:bg-black pb-24">
+      <div className="min-h-screen bg-page dark:bg-black pb-24">
         <div className="sticky top-0 bg-white dark:bg-black border-b border-gray-100 dark:border-gray-800 px-4 py-3 flex items-center justify-between z-40">
           <button onClick={() => setActivePanel(null)} className="text-gray-800 dark:text-white p-1"><ArrowLeft size={22} /></button>
           <h1 className="text-base font-semibold dark:text-white">{panelTitle}</h1>
@@ -928,7 +928,7 @@ const HelpSettings = () => {
 
   // Main help page
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-black pb-24">
+    <div className="min-h-screen bg-page dark:bg-black pb-24">
       <div className="sticky top-0 bg-white dark:bg-black border-b border-gray-100 dark:border-gray-800 px-4 py-3 flex items-center justify-between z-40">
         <Link to="/settings" className="text-gray-800 dark:text-white p-1"><ArrowLeft size={22} /></Link>
         <h1 className="text-base font-semibold dark:text-white">Help & Support</h1>

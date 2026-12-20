@@ -191,7 +191,7 @@ const StoreDashboard = () => {
   ].slice(0, 5);
 
   return (
-    <div className="max-w-[1280px] ml-auto px-4 md:px-8 pt-6 pb-10">
+    <div className="max-w-[1280px] mx-auto px-4 md:px-8 pt-6 pb-10">
       <div className="flex flex-wrap items-start justify-between gap-3 mb-5">
         <div>
           <div className="flex items-center gap-2">

@@ -73,7 +73,7 @@ export default function CheckoutSuccessView({
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 px-4 py-8 text-gray-900 dark:bg-black dark:text-white md:px-6 md:py-10">
+    <div className="min-h-screen bg-page px-4 py-8 text-gray-900 dark:bg-black dark:text-white md:px-6 md:py-10">
       <div className="mx-auto w-full max-w-5xl space-y-6">
         <section className="text-center">
           <span className="mx-auto flex h-24 w-24 items-center justify-center rounded-full bg-pink-50 text-[#fa3f5e] ring-[10px] ring-white dark:bg-[#1b1324] dark:ring-slate-900">

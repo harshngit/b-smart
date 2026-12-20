@@ -174,6 +174,19 @@ const Sidebar = ({ onOpenCreateModal }) => {
   const [showVendorNotValidated, setShowVendorNotValidated] = useState(false);
   const [nowTs, setNowTs] = useState(() => Date.now());
   const [followRequestActionLoading, setFollowRequestActionLoading] = useState({});
+  // The menu list scrolls, so popups are position: fixed (otherwise the scroll
+  // area clips them) and placed from the button that opened them.
+  const [anchor, setAnchor] = useState({ top: 0, bottom: 0 });
+  const rememberAnchor = (event) => setAnchor(event.currentTarget.getBoundingClientRect());
+  const closeMenus = useCallback(() => {
+    setIsCreateDropdownOpen(false);
+    setIsMoreDropdownOpen(false);
+    setShowNotifications(false);
+  }, []);
+  useEffect(() => {
+    window.addEventListener('resize', closeMenus);
+    return () => window.removeEventListener('resize', closeMenus);
+  }, [closeMenus]);
   const dropdownRef = useRef(null);
   const moreDropdownRef = useRef(null);
   const notificationsRef = useRef(null);
@@ -247,15 +260,25 @@ const Sidebar = ({ onOpenCreateModal }) => {
     }
   };
 
+  // While Messages is showing the Requests tab, the shared list holds requests:
+  // only refresh the unread badges then, not the list itself.
+  const applyConversations = useCallback((list) => {
+    if (store.getState().chat?.listType !== 'requests') {
+      dispatch(setConversations(list));
+      return;
+    }
+    list.forEach((c) => dispatch(setUnreadCount({ conversationId: c._id, count: Number(c.unreadCount || 0) })));
+  }, [dispatch]);
+
   const syncChatConversations = useCallback(async () => {
     if (!userId) return;
     try {
       const conversations = await getChatConversations();
-      dispatch(setConversations(Array.isArray(conversations) ? conversations : []));
+      applyConversations(Array.isArray(conversations) ? conversations : []);
     } catch (error) {
       console.error('Failed to sync chat conversations:', error);
     }
-  }, [dispatch, userId]);
+  }, [applyConversations, userId]);
 
   useEffect(() => {
     if (!userId || !token) return;
@@ -292,7 +315,7 @@ const Sidebar = ({ onOpenCreateModal }) => {
         if (!conversationExists) {
           getChatConversations()
             .then((data) => {
-              if (Array.isArray(data)) dispatch(setConversations(data));
+              if (Array.isArray(data)) applyConversations(data);
             })
             .catch(() => {});
         }
@@ -333,7 +356,7 @@ const Sidebar = ({ onOpenCreateModal }) => {
         removeChatSocketCallbacks(sidebarSocketCallbacksRef.current);
       }
     };
-  }, [userId, token, dispatch, syncChatConversations]);
+  }, [userId, token, dispatch, syncChatConversations, applyConversations]);
 
   useEffect(() => {
     const handleClickOutside = (event) => {
@@ -532,7 +555,7 @@ const Sidebar = ({ onOpenCreateModal }) => {
   return (
     <>
       <div
-        className={`hidden md:flex flex-col fixed left-0 top-0 h-screen bg-white dark:bg-black z-50 transition-all duration-300 ease-in-out ${isHovered ? 'w-64' : (isNarrowPage ? 'w-[72px]' : 'w-20')}`}
+        className={`hidden md:flex flex-col fixed left-0 top-0 h-screen bg-white dark:bg-black border-r border-gray-200 dark:border-gray-800 z-50 transition-all duration-300 ease-in-out ${isHovered ? 'w-64' : (isNarrowPage ? 'w-[72px]' : 'w-20')}`}
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}
       >
@@ -543,7 +566,7 @@ const Sidebar = ({ onOpenCreateModal }) => {
           )}
         </div>
 
-        <div className="flex-1 flex flex-col gap-2 px-3">
+        <div onScroll={closeMenus} className="flex-1 min-h-0 flex flex-col gap-2 px-3 overflow-y-auto overscroll-contain scrollbar-hide [&>*]:shrink-0">
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = item.path
@@ -576,7 +599,7 @@ const Sidebar = ({ onOpenCreateModal }) => {
               return (
                 <div key={item.label} className="relative" ref={dropdownRef} data-tour={item.tourId}>
                   <button
-                    onClick={item.action}
+                    onClick={(e) => { rememberAnchor(e); item.action(); }}
                     className={`group w-full flex items-center gap-4 p-3 rounded-lg transition-colors duration-200 ${isActive ? 'bg-gradient-to-r from-insta-purple/10 to-insta-orange/10 dark:from-insta-purple/20 dark:to-insta-orange/20' : 'hover:bg-gray-50 dark:hover:bg-gray-900'}`}
                   >
                     <div className="min-w-[24px]">
@@ -594,7 +617,10 @@ const Sidebar = ({ onOpenCreateModal }) => {
                   </button>
 
                   {isCreateDropdownOpen && (
-                    <div className={`absolute left-0 top-full mt-2 w-48 bg-white dark:bg-[#262626] rounded-lg shadow-lg border border-gray-100 dark:border-gray-800 py-2 z-[60] overflow-hidden ${isHovered ? 'translate-x-0' : 'translate-x-14'}`}>
+                    <div
+                      className="fixed w-48 bg-white dark:bg-[#262626] rounded-lg shadow-lg border border-gray-100 dark:border-gray-800 py-2 z-[60] overflow-hidden"
+                      style={{ top: Math.max(72, Math.min(anchor.bottom + 8, window.innerHeight - 220)), left: isHovered ? 12 : 68 }}
+                    >
                       {!isVendor && (
                         <>
                           <button
@@ -672,7 +698,7 @@ const Sidebar = ({ onOpenCreateModal }) => {
           {/* Notifications */}
           <div className="relative" ref={notificationsRef} data-tour="nav-notifications">
             <button
-              onClick={() => setShowNotifications(!showNotifications)}
+              onClick={(e) => { rememberAnchor(e); setShowNotifications(!showNotifications); }}
               className={`group w-full flex items-center gap-4 p-3 rounded-xl transition-all duration-200 ${showNotifications ? 'bg-gradient-to-r from-insta-purple via-insta-pink to-insta-orange text-white shadow-md' : 'hover:bg-gray-50 dark:hover:bg-gray-900 text-gray-900 dark:text-white'}`}
             >
               <div className="min-w-[24px] relative">
@@ -688,7 +714,10 @@ const Sidebar = ({ onOpenCreateModal }) => {
               </span>
             </button>
             {showNotifications && (
-              <div className={`absolute left-full bottom-[-20px] ml-3 w-80 z-[60] animate-fade-in ${isHovered ? 'translate-x-0' : 'translate-x-2'}`}>
+              <div
+                className="fixed w-80 z-[60] animate-fade-in"
+                style={{ left: isHovered ? 256 : 88, bottom: Math.max(8, Math.min(window.innerHeight - anchor.bottom - 20, window.innerHeight - 512)) }}
+              >
                 <div className="bg-white dark:bg-[#262626] rounded-xl shadow-xl border border-gray-100 dark:border-gray-800 py-2 overflow-hidden">
                   <div className="px-4 py-3 border-b border-gray-50 dark:border-gray-800 flex justify-between items-center">
                     <div className="flex items-center gap-2">
@@ -704,7 +733,7 @@ const Sidebar = ({ onOpenCreateModal }) => {
                       <button onClick={() => { setShowNotifications(false); navigate(notifPage); }} className="text-xs text-[#fa3f5e] font-medium hover:underline">See all</button>
                     </div>
                   </div>
-                  <div className="max-h-80 overflow-y-auto">
+                  <div className="max-h-[min(20rem,calc(100vh-200px))] overflow-y-auto overscroll-contain">
                     {notifLoading && notifications.length === 0 ? (
                       <div className="flex items-center justify-center py-8 text-gray-400 gap-2 text-xs">
                         <span className="w-4 h-4 border-2 border-gray-300 border-t-pink-500 rounded-full animate-spin" /> Loading…
@@ -792,7 +821,10 @@ const Sidebar = ({ onOpenCreateModal }) => {
           {/* More dropdown */}
           <div className={`mt-auto pb-4 relative`} ref={moreDropdownRef}>
             {isMoreDropdownOpen && (
-              <div className={`absolute bottom-full left-0 mb-2 w-64 bg-white dark:bg-[#262626] rounded-xl shadow-xl border border-gray-100 dark:border-gray-800 py-2 z-[60] overflow-hidden ${isHovered ? 'translate-x-0' : 'translate-x-14'}`}>
+              <div
+                className="fixed w-64 bg-white dark:bg-[#262626] rounded-xl shadow-xl border border-gray-100 dark:border-gray-800 py-2 z-[60] overflow-y-auto"
+                style={{ bottom: Math.max(8, window.innerHeight - anchor.top + 8), left: isHovered ? 12 : 68, maxHeight: 'calc(100vh - 80px)' }}
+              >
                 {isVendor && (
                   <>
                     <button
@@ -829,7 +861,7 @@ const Sidebar = ({ onOpenCreateModal }) => {
               </div>
             )}
             <button
-              onClick={() => setIsMoreDropdownOpen(!isMoreDropdownOpen)}
+              onClick={(e) => { rememberAnchor(e); setIsMoreDropdownOpen(!isMoreDropdownOpen); }}
               className="w-full group flex items-center gap-4 p-3 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-900 transition-colors"
             >
               <div className="min-w-[24px]"><Menu size={24} className="text-gray-900 dark:text-white transition-transform duration-150 group-hover:scale-110 group-hover:text-black dark:group-hover:text-white" /></div>
@@ -844,12 +876,12 @@ const Sidebar = ({ onOpenCreateModal }) => {
         <>
           {/* Backdrop — starts below LocationBar on Home, full-screen elsewhere */}
           <div
-            className={`hidden md:block fixed inset-x-0 bottom-0 z-[45] ${location.pathname === '/' ? 'top-14' : 'top-0'}`}
+            className={`hidden md:block fixed inset-x-0 bottom-0 z-[45] ${location.pathname === '/' ? 'top-16' : 'top-0'}`}
             onClick={closeSidebarSearch}
           />
           <div
             ref={sidebarSearchRef}
-            className={`hidden md:flex flex-col fixed left-20 w-[400px] bg-white dark:bg-[#0a0a0a] border-r border-gray-200 dark:border-gray-800 z-[46] shadow-2xl ${location.pathname === '/' ? 'top-14 h-[calc(100vh-3.5rem)]' : 'top-0 h-screen'}`}
+            className={`hidden md:flex flex-col fixed left-20 w-[400px] bg-white dark:bg-[#0a0a0a] border-r border-gray-200 dark:border-gray-800 z-[46] shadow-2xl ${location.pathname === '/' ? 'top-16 h-[calc(100vh-4rem)]' : 'top-0 h-screen'}`}
             style={{ animation: 'slideInSearch 0.22s cubic-bezier(0.4,0,0.2,1)' }}
           >
             {/* Header */}

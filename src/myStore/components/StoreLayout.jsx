@@ -46,7 +46,7 @@ const StoreLayout = () => {
     || (item.extraActive || []).some((path) => location.pathname.startsWith(path));
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-black">
+    <div className="min-h-screen bg-page dark:bg-black">
       <StoreSidebar />
 
       {/* Mobile top bar + tabs */}

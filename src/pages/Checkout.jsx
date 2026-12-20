@@ -457,11 +457,11 @@ export default function Checkout() {
   }
 
   if (!items.length) {
-    return <div className="min-h-screen flex flex-col items-center justify-center gap-3 bg-gray-50 dark:bg-black"><p className="text-gray-500">Your cart is empty.</p><Link to="/cart" className="text-[#fa3f5e]">Back to cart</Link></div>;
+    return <div className="min-h-screen flex flex-col items-center justify-center gap-3 bg-page dark:bg-black"><p className="text-gray-500">Your cart is empty.</p><Link to="/cart" className="text-[#fa3f5e]">Back to cart</Link></div>;
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-black w-full max-w-[1300px] mx-auto px-4 md:px-6 pt-4 pb-12 text-gray-900 dark:text-white">
+    <div className="min-h-screen bg-page dark:bg-black w-full max-w-[1300px] mx-auto px-4 md:px-6 pt-4 pb-12 text-gray-900 dark:text-white">
       <div className="mb-6 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Checkout</h1>

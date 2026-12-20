@@ -53,7 +53,7 @@ export default function AdminInfluencers() {
   };
 
   return (
-    <div className="max-w-[1450px] ml-auto px-4 md:px-8 pt-6 pb-10">
+    <div className="max-w-[1450px] mx-auto px-4 md:px-8 pt-6 pb-10">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Influencers</h1>
         <button type="button" onClick={load} className="inline-flex items-center gap-2 text-xs font-semibold text-[#fa3f5e]">

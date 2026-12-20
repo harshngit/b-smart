@@ -144,7 +144,7 @@ export default function StoreServices() {
   const allPageSelected = pageItems.length > 0 && pageItems.every((s) => selected.includes(s.id));
 
   return (
-    <div className="max-w-[1280px] ml-auto px-4 md:px-8 pt-6 pb-10">
+    <div className="max-w-[1280px] mx-auto px-4 md:px-8 pt-6 pb-10">
       <div className="flex flex-wrap items-start justify-between gap-3 mb-1">
         <div>
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Services</h1>

@@ -288,7 +288,7 @@ function BookingPage({ service }) {
     );
   }
 
-  return <div className="w-full max-w-[1280px] mx-auto px-4 md:px-6 py-6 bg-gray-50 dark:bg-black min-h-screen text-gray-900 dark:text-white">
+  return <div className="w-full max-w-[1280px] mx-auto px-4 md:px-6 py-6 bg-page dark:bg-black min-h-screen text-gray-900 dark:text-white">
     <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-sm text-gray-500 dark:text-gray-400 mb-5"><Link to={canUseStoreLinks ? '/market/my-store' : '/market'} className="hover:text-[#fa3f5e]">{canUseStoreLinks ? 'My Store' : 'Marketplace'}</Link><ChevronRight size={14} aria-hidden="true" /><Link to={canUseStoreLinks ? '/market/my-store/services' : '/market'} className="hover:text-[#fa3f5e]">{canUseStoreLinks ? 'My Services' : 'Services'}</Link><ChevronRight size={14} aria-hidden="true" /><span aria-current="page" className="text-[#fa3f5e]">{service.name}</span></nav>
     <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] gap-5 items-start">
       <main className="min-w-0 space-y-4">

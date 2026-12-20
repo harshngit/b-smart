@@ -117,7 +117,7 @@ function StatusTimeline({ status, courier, trackingNumber, placedDate, destinati
 function OrderDetailSkeleton() {
   const bar = 'animate-pulse rounded bg-gray-200 dark:bg-gray-800';
   return (
-    <div className="min-h-screen bg-gray-50 px-4 pb-24 pt-6 dark:bg-black md:px-6">
+    <div className="min-h-screen bg-page px-4 pb-24 pt-6 dark:bg-black md:px-6">
       <div className="mx-auto w-full max-w-6xl space-y-5">
         <div className="flex items-center justify-between">
           <div className={`${bar} h-5 w-36`} />
@@ -270,7 +270,7 @@ export default function OrderDetail() {
 
   if (!order) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-gray-50 px-4 text-center dark:bg-black">
+      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-page px-4 text-center dark:bg-black">
         <Package size={36} className="text-[#fa3f5e]" />
         <h1 className="text-lg font-bold text-gray-900 dark:text-white">Order not found</h1>
         <p className="text-sm text-gray-500 dark:text-gray-400">{error || 'This order could not be opened.'}</p>
@@ -280,7 +280,7 @@ export default function OrderDetail() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 px-4 pb-24 pt-6 text-gray-900 dark:bg-black dark:text-white md:px-6">
+    <div className="min-h-screen bg-page px-4 pb-24 pt-6 text-gray-900 dark:bg-black dark:text-white md:px-6">
       <div className="mx-auto w-full max-w-6xl space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 dark:border-gray-800 pb-3">
           <button type="button" onClick={() => navigate('/market/my-orders')} className="inline-flex items-center gap-2 text-sm font-semibold text-[#fa3f5e]">

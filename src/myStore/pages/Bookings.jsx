@@ -159,7 +159,7 @@ export default function StoreBookings() {
   };
 
   return (
-    <div className="max-w-[1280px] ml-auto px-4 md:px-8 pt-6 pb-10">
+    <div className="max-w-[1280px] mx-auto px-4 md:px-8 pt-6 pb-10">
       <div className="flex items-start gap-4 lg:gap-6">
         <section aria-label="Bookings" className={`min-w-0 flex-1 ${bookingId ? 'hidden md:block' : ''}`}>
           <div className="flex flex-wrap items-start justify-between gap-3 mb-5">

@@ -28,7 +28,7 @@ const VendorLayout = () => {
   };
 
   return (
-    <div className="flex min-h-screen bg-gray-50 dark:bg-black">
+    <div className="flex min-h-screen bg-page dark:bg-black">
       <div className="shrink-0">
         <Sidebar onOpenCreateModal={handleOpenCreateModal} />
       </div>

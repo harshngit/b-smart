@@ -827,7 +827,7 @@ const Market = () => {
   };
 
   return (
-    <div className="min-h-screen bg-white dark:bg-black pb-24 px-[50px] pt-6">
+    <div className="min-h-screen bg-white dark:bg-black pb-24 px-[50px] pt-6 w-full max-w-[1300px] mx-auto">
       {wishlistPopup && (
         <div role="status" aria-live="polite" className="fixed bottom-6 left-1/2 z-[80] flex -translate-x-1/2 items-center gap-2 rounded-xl border border-pink-100 bg-white px-4 py-3 text-sm font-semibold text-gray-900 shadow-xl dark:border-gray-800 dark:bg-gray-900 dark:text-white">
           <CheckCircle2 size={18} className="text-[#fa3f5e]" />

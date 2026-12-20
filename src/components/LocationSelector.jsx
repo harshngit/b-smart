@@ -26,6 +26,7 @@ const PANEL_HEIGHT = 380; // conservative estimate used to decide open-up vs ope
 // field when there isn't room below) so it always renders in full.
 const LocationSelector = ({
   className = '',
+  triggerClassName = 'bg-gray-100 dark:bg-gray-900 hover:bg-gray-200 dark:hover:bg-gray-800',
   value,
   onChange,
   autoDetect = true,
@@ -203,7 +204,7 @@ const LocationSelector = ({
       <div
         ref={triggerRef}
         onClick={toggleOpen}
-        className="flex items-center justify-between gap-2 bg-gray-100 dark:bg-gray-900 px-3 py-2 rounded-lg cursor-pointer hover:bg-gray-200 dark:hover:bg-gray-800 transition-colors w-full"
+        className={`flex items-center justify-between gap-2 px-3 py-2 rounded-lg cursor-pointer transition-colors w-full ${triggerClassName}`}
       >
         <div className="flex items-center gap-2 flex-1 min-w-0">
           <div className="p-1.5 bg-white dark:bg-black rounded-full shadow-sm shrink-0">

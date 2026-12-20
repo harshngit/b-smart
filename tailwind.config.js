@@ -17,6 +17,7 @@ export default {
         'insta-orange': '#fa7e1e',
         'insta-purple': '#962fbf',
         'insta-yellow': '#feda75',
+        page: '#E9EBEE', // app background behind the white content boxes
       },
       backgroundImage: {
         'insta-gradient': 'linear-gradient(45deg, #f09433 0%, #e6683c 25%, #dc2743 50%, #cc2366 75%, #bc1888 100%)',

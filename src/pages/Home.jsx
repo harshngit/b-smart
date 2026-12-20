@@ -227,19 +227,19 @@ const LocationBar = ({ searchQuery, onSearchChange, searchLoading, searchResults
   const currentAvatar = normalizeAssetUrl(currentUser?.avatar_url || currentUser?.avatar);
   const currentName = currentUser?.full_name || currentUser?.username || 'User';
   return (
-    <div className="hidden md:block fixed top-0 left-0 right-0 h-14 z-[55] bg-white dark:bg-black">
-      <div className="h-full flex items-center px-4 gap-4">
-        <div className="shrink-0 flex items-center gap-2 w-64 overflow-hidden">
+    <div className="hidden md:block fixed top-0 left-0 right-0 h-16 z-[55] bg-white dark:bg-black border-b border-gray-200 dark:border-gray-800">
+      <div className="h-full grid grid-rows-[100%] items-center pl-4 pr-6 gap-4 grid-cols-[64px_minmax(0,1fr)_minmax(0,650px)_minmax(max-content,1fr)] xl:grid-cols-[64px_minmax(130px,1fr)_minmax(0,650px)_minmax(max-content,1fr)]">
+        <div className="flex items-center gap-2 w-max">
           <img src={bsmartIcon} alt="bs" className="w-9 h-9 object-contain flex-shrink-0" />
           <div className={`overflow-hidden transition-all duration-300 ease-in-out ${sidebarOpen ? 'max-w-[200px] opacity-100' : 'max-w-0 opacity-0'}`}>
             <img src={bsmartLogo} alt="b_smart" className="h-[70px] w-auto object-contain block" />
           </div>
         </div>
 
-        <div className="flex-1 flex justify-center">
+        <div className="col-start-3 flex justify-center min-w-0">
           <div className="relative w-full max-w-[500px]">
-            <div className="flex items-center gap-3 bg-gray-100 dark:bg-gray-900 px-4 py-2.5 rounded-xl border border-transparent focus-within:border-gray-200 dark:focus-within:border-gray-700 transition-all">
-              <Search size={17} className="text-gray-400 shrink-0" />
+            <div className="flex items-center gap-3 bg-purple-50 dark:bg-gray-900 px-4 py-2.5 rounded-xl border border-purple-200 dark:border-gray-800 focus-within:border-purple-400 dark:focus-within:border-gray-700 transition-all">
+              <Search size={17} className="text-purple-500 shrink-0" />
               <input
                 type="text"
                 value={searchQuery}
@@ -292,10 +292,11 @@ const LocationBar = ({ searchQuery, onSearchChange, searchLoading, searchResults
           </div>
         </div>
 
+        <div className="col-start-4 justify-self-end flex items-center gap-4">
         <Link
           to="/wallet"
           data-tour="wallet"
-          className="hidden lg:flex items-center gap-1.5 bg-gray-100 dark:bg-gray-900 px-2.5 py-1.5 rounded-full border border-transparent hover:border-gray-200 dark:hover:border-gray-700 transition-colors shrink-0"
+          className="hidden lg:flex items-center gap-1.5 bg-amber-50 dark:bg-gray-900 px-2.5 py-1.5 rounded-full border border-amber-200 dark:border-gray-800 hover:border-amber-400 dark:hover:border-gray-700 transition-colors shrink-0"
         >
           <div className="w-5 h-5 rounded-full bg-gradient-to-tr from-[#f09433] via-[#dc2743] to-[#bc1888] flex items-center justify-center text-white flex-shrink-0">
             <Wallet size={11} />
@@ -307,7 +308,7 @@ const LocationBar = ({ searchQuery, onSearchChange, searchLoading, searchResults
 
         <div className="hidden xl:flex items-center">
           <div className="w-[300px]" data-tour="location">
-            <LocationSelector />
+            <LocationSelector triggerClassName="bg-rose-50 hover:bg-rose-100 border border-rose-200 dark:bg-gray-900 dark:hover:bg-gray-800 dark:border-gray-800" />
           </div>
         </div>
 
@@ -344,6 +345,7 @@ const LocationBar = ({ searchQuery, onSearchChange, searchLoading, searchResults
             </button>
           </div>
         )}
+        </div>
       </div>
       {viewerStory && (
         <StoryViewer
@@ -359,9 +361,9 @@ const LocationBar = ({ searchQuery, onSearchChange, searchLoading, searchResults
 
 // ── Skeleton Loader ───────────────────────────────────────────────────────────
 const FeedSkeleton = () => (
-  <div className="lg:max-w-[650px] max-w-[430px] ml-0">
+  <div className="w-full">
     {[1, 2, 3].map(i => (
-      <div key={i} className="bg-white dark:bg-black mb-4 border-b border-gray-200 dark:border-gray-800 pb-4 md:rounded-lg md:border animate-pulse">
+      <div key={i} className="bg-white dark:bg-[#121212] mb-4 border-b border-gray-200 dark:border-gray-800 pb-4 md:rounded-lg md:border animate-pulse">
         <div className="flex items-center gap-2.5 p-3">
           <div className="w-9 h-9 rounded-full bg-gray-200 dark:bg-gray-800" />
           <div className="flex flex-col gap-1.5 flex-1">
@@ -565,8 +567,9 @@ const DesktopSuggestionsRail = ({ currentUser, suggestedUsers }) => {
 
   return (
     <>
-      <aside className="hidden xl:flex xl:flex-col w-[350px] shrink-0 z-0">
-        <div className="h-full overflow-y-auto pt-6 pb-20 scrollbar-hide">
+      <aside className="hidden xl:flex xl:flex-col xl:col-start-3 xl:justify-self-end w-[350px] min-h-0 z-0">
+        <div className="h-full overflow-y-auto pt-3 pb-20 scrollbar-hide">
+          <div className="bg-white dark:bg-[#121212] border border-gray-200 dark:border-gray-800 rounded-lg p-4">
           <div className="flex items-center justify-between mb-4">
             <p className="text-sm font-semibold text-gray-500 dark:text-gray-400">Suggested for you</p>
             <button
@@ -601,7 +604,7 @@ const DesktopSuggestionsRail = ({ currentUser, suggestedUsers }) => {
                   >
                     {/* Avatar — orange gradient ring when user has a story */}
                     <div className={`shrink-0 rounded-full p-[2px] ${hasStory ? 'bg-gradient-to-tr from-yellow-400 via-orange-500 to-pink-500' : 'bg-transparent'}`}>
-                      <div className="rounded-full p-[1.5px] bg-white dark:bg-black">
+                      <div className="rounded-full p-[1.5px] bg-white dark:bg-[#121212]">
                         {avatar ? (
                           <img src={avatar} alt={username} className="w-9 h-9 rounded-full object-cover block" />
                         ) : (
@@ -620,6 +623,8 @@ const DesktopSuggestionsRail = ({ currentUser, suggestedUsers }) => {
                 </div>
               );
             })}
+          </div>
+
           </div>
 
           <div className="mt-6">
@@ -641,7 +646,7 @@ const DesktopSuggestionsRail = ({ currentUser, suggestedUsers }) => {
 
 // ── Footer ──────────────────────────────────────────────────────────────────
 const Footer = () => (
-  <footer className="hidden md:block w-full border-t border-gray-100 dark:border-gray-800 py-12 mt-12 bg-white dark:bg-black">
+  <footer className="hidden md:block w-full border-t border-gray-100 dark:border-gray-800 py-12 mt-12">
     <div className="max-w-[1200px] mx-auto px-6 text-center text-[12px] text-gray-500 dark:text-gray-400">
       <div className="flex flex-wrap justify-center gap-x-4 gap-y-2 mb-4 font-medium">
         <span className="hover:underline cursor-pointer">About</span>
@@ -924,7 +929,7 @@ const Home = () => {
   };
 
   return (
-    <div className="relative md:pt-14 bg-white dark:bg-black overflow-x-hidden max-w-[1280px] ml-auto">
+    <div className="relative md:pt-16 bg-page dark:bg-black overflow-x-hidden w-full">
 
       <LocationBar
         searchQuery={searchQuery}
@@ -933,9 +938,10 @@ const Home = () => {
         searchResults={searchResults}
       />
 
-      <div className="w-full md:h-[calc(100vh-56px)] md:overflow-hidden overflow-x-hidden">
-        <div className="w-full md:max-w-[1280px] md:ml-auto md:px-4 xl:pr-6 xl:flex xl:items-stretch xl:justify-between xl:gap-8 md:h-full">
-          <div className="w-full max-w-[700px] md:overflow-y-auto scrollbar-hide overflow-x-hidden">
+      <div className="w-full md:h-[calc(100vh-64px)] md:overflow-hidden overflow-x-hidden">
+        <div className="w-full md:px-4 xl:pr-6 xl:grid xl:grid-cols-[minmax(0,1fr)_minmax(0,650px)_minmax(350px,1fr)] xl:grid-rows-[minmax(0,1fr)] xl:gap-8 md:h-full">
+          <div className="w-full max-w-[430px] lg:max-w-[650px] mx-auto xl:col-start-2 md:pt-3 md:overflow-y-auto scrollbar-hide overflow-x-hidden">
+            <div className="md:bg-white md:dark:bg-[#121212] md:border md:border-gray-200 md:dark:border-gray-800 md:rounded-lg md:mb-4">
             <StoryRail />
             <div className="flex items-center gap-2 px-3 pt-1 pb-2 overflow-x-auto scrollbar-none">
               {[
@@ -950,14 +956,15 @@ const Home = () => {
                   className={`rounded-full px-4 py-2 text-sm font-semibold transition ${
                     activeTab === tab.key
                       ? 'bg-gray-900 text-white dark:bg-white dark:text-black'
-                      : 'bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-[#121212] dark:text-gray-300 dark:hover:bg-[#1b1b1b]'
+                      : 'bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-[#222] dark:text-gray-300 dark:hover:bg-[#2a2a2a]'
                   }`}
                 >
                   {tab.label}
                 </button>
               ))}
             </div>
-            <div className="max-w-[430px] lg:max-w-[650px] pb-4">
+            </div>
+            <div className="pb-4">
             {loading ? (
               <FeedSkeleton />
             ) : feed.length === 0 ? (
@@ -1002,7 +1009,7 @@ const Home = () => {
               })
             )}
             {!isAuthenticated && !loading && feed.length > 0 && (
-              <div className="bg-white dark:bg-black mb-4 border-b border-gray-200 dark:border-gray-800 pb-4 md:rounded-lg md:border p-6 flex flex-col items-center text-center gap-2">
+              <div className="bg-white dark:bg-[#121212] mb-4 border-b border-gray-200 dark:border-gray-800 pb-4 md:rounded-lg md:border p-6 flex flex-col items-center text-center gap-2">
                 <p className="text-lg font-semibold text-gray-900 dark:text-white">Sign up to see more</p>
                 <p className="text-sm text-gray-500 dark:text-gray-400 mb-2">Join b_smart to see the full feed, follow people, and join the conversation.</p>
                 <button

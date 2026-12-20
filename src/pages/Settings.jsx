@@ -121,7 +121,7 @@ const Settings = () => {
         {isSubRoute ? (
           <Outlet />
         ) : (
-          <div className="min-h-screen bg-gray-50 dark:bg-black">
+          <div className="min-h-screen bg-page dark:bg-black">
             <div className="sticky top-0 bg-white dark:bg-black border-b border-gray-100 dark:border-gray-800 px-4 py-3 flex justify-between items-center z-40">
               <Link to="/profile" className="text-gray-800 dark:text-white"><ArrowLeft size={24} /></Link>
               <h1 className="text-lg font-semibold dark:text-white">Settings</h1>
@@ -133,7 +133,7 @@ const Settings = () => {
       </div>
 
       {/* ── Desktop: side-by-side master-detail ── */}
-      <div className="hidden md:flex h-screen bg-gray-50 dark:bg-black max-w-[1300px] ml-auto">
+      <div className="hidden md:flex h-screen bg-page dark:bg-black max-w-[1300px] mx-auto">
 
         {/* Left Nav Panel */}
         <div className="w-[30%] shrink-0 flex flex-col border-r border-gray-200 dark:border-gray-800 bg-white dark:bg-black">
