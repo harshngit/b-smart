@@ -62,7 +62,7 @@ const NavList = ({ mobile, activeKey }) => (
             if (mobile) {
               return (
                 <Link key={item.key} to={item.to}
-                  className="flex items-center justify-between p-4 bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-2xl shadow-sm hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">
+                  className="flex items-center justify-between p-4 bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-2xl shadow-sm hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
                   <div className="flex items-center gap-4">
                     <div className={`w-10 h-10 rounded-full flex items-center justify-center ${item.iconBg} ${item.iconColor}`}>
                       <Icon size={20} strokeWidth={2.5} />
@@ -82,15 +82,15 @@ const NavList = ({ mobile, activeKey }) => (
                 className={`flex items-center gap-3 px-2.5 py-2 rounded-xl transition-all duration-150 ${
                   isActive
                     ? 'bg-[#fa3f5e]/10 dark:bg-[#fa3f5e]/15'
-                    : 'hover:bg-gray-100 dark:hover:bg-gray-800/60'
+                    : 'row-hover'
                 }`}>
                 <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
                   isActive ? 'bg-[#fa3f5e]/15 dark:bg-[#fa3f5e]/20' : item.iconBg
                 }`}>
                   <Icon size={15} strokeWidth={2.5} className={isActive ? 'text-[#fa3f5e]' : item.iconColor} />
                 </div>
-                <span className={`text-[13px] font-medium transition-colors truncate ${
-                  isActive ? 'text-[#fa3f5e]' : 'text-gray-700 dark:text-gray-300'
+                <span className={`text-[13px] transition-colors truncate ${
+                  isActive ? 'font-semibold text-[#fa3f5e]' : 'row-title text-gray-700 dark:text-gray-300'
                 }`}>
                   {item.label}
                 </span>

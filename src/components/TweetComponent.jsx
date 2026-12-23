@@ -294,7 +294,7 @@ const TweetComponent = ({ tweet }) => {
   /* ── render ── */
   return (
     <>
-      <div className="bg-white dark:bg-[#121212] rounded-lg shadow-sm border border-gray-200 dark:border-gray-800 mb-4">
+      <div className="bg-white dark:bg-[#121212] rounded-2xl shadow-[0_2px_8px_rgba(16,24,40,0.08)] border border-gray-200 dark:border-gray-800 mb-4">
         <div className="p-4 flex items-start gap-3">
           <Link to={`/profile/${authorUsername}`}>
             <Avatar src={authorAvatar} username={authorUsername} size="md" />

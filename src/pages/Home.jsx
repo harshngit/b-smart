@@ -569,7 +569,7 @@ const DesktopSuggestionsRail = ({ currentUser, suggestedUsers }) => {
     <>
       <aside className="hidden xl:flex xl:flex-col xl:col-start-3 xl:justify-self-end w-[350px] min-h-0 z-0">
         <div className="h-full overflow-y-auto pt-3 pb-20 scrollbar-hide">
-          <div className="bg-white dark:bg-[#121212] border border-gray-200 dark:border-gray-800 rounded-lg p-4">
+          <div className="bg-white dark:bg-[#121212] border border-gray-200 dark:border-gray-800 rounded-2xl shadow-[0_2px_8px_rgba(16,24,40,0.08)] p-4">
           <div className="flex items-center justify-between mb-4">
             <p className="text-sm font-semibold text-gray-500 dark:text-gray-400">Suggested for you</p>
             <button
@@ -596,7 +596,7 @@ const DesktopSuggestionsRail = ({ currentUser, suggestedUsers }) => {
               const hasStory = !!story;
 
               return (
-                <div key={userId || idx} className="flex items-center gap-3">
+                <div key={userId || idx} className="row-hover flex items-center gap-3 rounded-xl -mx-2 px-2 py-1.5">
                   <button
                     type="button"
                     onClick={() => hasStory ? setViewerStory(story) : navigate(getProfilePath(user))}
@@ -615,7 +615,7 @@ const DesktopSuggestionsRail = ({ currentUser, suggestedUsers }) => {
                       </div>
                     </div>
                     <div className="min-w-0 leading-tight">
-                      <p className="text-sm font-semibold text-gray-900 dark:text-white truncate">{username}</p>
+                      <p className="row-title text-sm text-gray-900 dark:text-white truncate">{username}</p>
                       <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400 truncate">{reason}</p>
                     </div>
                   </button>
@@ -750,7 +750,14 @@ const Home = () => {
     searchDebounce.current = setTimeout(() => runSearch(q), 350);
   };
 
-  const fetchPosts = useCallback(async () => {
+  // Each tab's feed is kept after it loads, so switching back is instant while
+  // a fresh copy downloads quietly in the background.
+  const tabCacheRef = useRef({});
+  const prefetchedRef = useRef(false);
+  const activeTabRef = useRef(activeTab);
+  activeTabRef.current = activeTab;
+
+  const fetchPosts = useCallback(async (tab) => {
     try {
       if (!isAuthenticated) {
         const { data } = await api.get('/posts/feed/guest', {
@@ -759,12 +766,12 @@ const Home = () => {
         return normalizeApiArray(data);
       }
       const { data } = await api.get('/posts/feed', {
-        params: { tab: activeTab },
+        params: { tab },
       });
       return normalizeApiArray(data);
     }
     catch (e) { console.error('Error fetching posts:', e); return []; }
-  }, [activeTab, isAuthenticated]);
+  }, [isAuthenticated]);
 
   const fetchSuggestedUsers = useCallback(async () => {
     if (!isAuthenticated) return [];
@@ -829,10 +836,9 @@ const Home = () => {
     } catch { return null; }
   }, [isAuthenticated]);
 
-  const loadFeed = useCallback(async () => {
-    setLoading(true);
+  const buildTab = useCallback(async (tab) => {
     const [fetchedPosts, fetchedUsers, savedPostIds, savedPromoteIds, savedAdIds] = await Promise.all([
-      fetchPosts(),
+      fetchPosts(tab),
       fetchSuggestedUsers(),
       fetchSavedPostIds(),
       fetchSavedPromoteReelIds(),
@@ -882,11 +888,41 @@ const Home = () => {
 
       return { ...item, is_saved_by_me: isSaved, is_author_followed_by_me: isAuthorFollowed };
     });
-    setPosts(enriched);
-    setSuggestedUsers(fetchedUsers);
-    setFeed(buildFeed(enriched, fetchedUsers));
-    setLoading(false);
+    return { posts: enriched, users: fetchedUsers };
   }, [fetchPosts, fetchSuggestedUsers, fetchSavedPostIds, fetchSavedPromoteReelIds, fetchSavedAdIds, userObject]);
+
+  const viewerKey = userObject?._id || userObject?.id || '';
+  // A different account (or logging out) must never see the previous one's feeds.
+  useEffect(() => { tabCacheRef.current = {}; prefetchedRef.current = false; }, [viewerKey, isAuthenticated]);
+
+  const loadFeed = useCallback(async () => {
+    const tab = activeTab;
+    const cached = tabCacheRef.current[tab];
+    if (cached) {
+      setPosts(cached.posts);
+      setSuggestedUsers(cached.users);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
+    const result = await buildTab(tab);
+    tabCacheRef.current[tab] = result;
+    if (activeTabRef.current !== tab) return; // user already moved on
+    setPosts(result.posts);
+    setSuggestedUsers(result.users);
+    setLoading(false);
+
+    // Warm up the other tabs shortly after the first one is shown.
+    if (isAuthenticated && !prefetchedRef.current) {
+      prefetchedRef.current = true;
+      setTimeout(async () => {
+        for (const other of ['all', 'following', 'tweets']) {
+          if (other === tab || tabCacheRef.current[other]) continue;
+          try { tabCacheRef.current[other] = await buildTab(other); } catch { /* ignore */ }
+        }
+      }, 1500);
+    }
+  }, [activeTab, buildTab, isAuthenticated]);
 
   useEffect(() => { loadFeed(); }, [loadFeed]);
   useEffect(() => {
@@ -929,7 +965,7 @@ const Home = () => {
   };
 
   return (
-    <div className="relative md:pt-16 bg-page dark:bg-black overflow-x-hidden w-full">
+    <div className="relative md:pt-16 bg-white dark:bg-black overflow-x-hidden w-full">
 
       <LocationBar
         searchQuery={searchQuery}
@@ -941,27 +977,34 @@ const Home = () => {
       <div className="w-full md:h-[calc(100vh-64px)] md:overflow-hidden overflow-x-hidden">
         <div className="w-full md:px-4 xl:pr-6 xl:grid xl:grid-cols-[minmax(0,1fr)_minmax(0,650px)_minmax(350px,1fr)] xl:grid-rows-[minmax(0,1fr)] xl:gap-8 md:h-full">
           <div className="w-full max-w-[430px] lg:max-w-[650px] mx-auto xl:col-start-2 md:pt-3 md:overflow-y-auto scrollbar-hide overflow-x-hidden">
-            <div className="md:bg-white md:dark:bg-[#121212] md:border md:border-gray-200 md:dark:border-gray-800 md:rounded-lg md:mb-4">
+            <div className="md:bg-white md:dark:bg-[#121212] md:border md:border-gray-200 md:dark:border-gray-800 md:rounded-2xl md:shadow-[0_2px_8px_rgba(16,24,40,0.08)] md:mb-4">
             <StoryRail />
-            <div className="flex items-center gap-2 px-3 pt-1 pb-2 overflow-x-auto scrollbar-none">
-              {[
-                { key: 'all', label: 'All' },
-                { key: 'following', label: 'Following' },
-                { key: 'tweets', label: 'Buzz' },
-              ].map((tab) => (
-                <button
-                  key={tab.key}
-                  type="button"
-                  onClick={() => setActiveTab(tab.key)}
-                  className={`rounded-full px-4 py-2 text-sm font-semibold transition ${
-                    activeTab === tab.key
-                      ? 'bg-gray-900 text-white dark:bg-white dark:text-black'
-                      : 'bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-[#222] dark:text-gray-300 dark:hover:bg-[#2a2a2a]'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
+            <div className="px-3 pt-1 pb-3">
+              <div className="relative grid grid-cols-3 rounded-full bg-gray-100 dark:bg-[#222] p-1">
+                <span
+                  aria-hidden
+                  className="absolute inset-y-1 left-1 w-[calc((100%-0.5rem)/3)] rounded-full bg-gradient-to-r from-insta-purple via-insta-pink to-insta-orange shadow-md shadow-insta-pink/25 transition-transform duration-300 ease-out"
+                  style={{ transform: `translateX(${['all', 'following', 'tweets'].indexOf(activeTab) * 100}%)` }}
+                />
+                {[
+                  { key: 'all', label: 'All' },
+                  { key: 'following', label: 'Following' },
+                  { key: 'tweets', label: 'Buzz' },
+                ].map((tab) => (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    onClick={() => setActiveTab(tab.key)}
+                    className={`relative z-10 rounded-full py-2 text-sm transition-colors duration-200 ${
+                      activeTab === tab.key
+                        ? 'font-bold text-white'
+                        : 'font-medium text-gray-600 hover:font-semibold hover:text-gray-900 dark:text-gray-300 dark:hover:text-white'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
             </div>
             </div>
             <div className="pb-4">

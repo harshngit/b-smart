@@ -47,6 +47,17 @@
   }
 }
 
+/* Hoverable list rows and menu items: the box turns soft grey and the title
+   gets a little bolder. Put row-hover on the row and row-title on its title. */
+@layer components {
+  .row-hover { transition: background-color 0.15s ease; }
+  .row-hover:hover { background-color: #f3f4f6; }
+  .dark .row-hover:hover { background-color: rgba(255, 255, 255, 0.07); }
+  .row-title { font-weight: 500; transition: color 0.15s ease; }
+  .row-hover:hover .row-title { font-weight: 600; color: #111827; }
+  .dark .row-hover:hover .row-title { color: #ffffff; }
+}
+
 @layer utilities {
   .scrollbar-hide::-webkit-scrollbar {
     display: none;

@@ -114,11 +114,11 @@ export default function CallHistoryList({ calls, loading, hasMore, onLoadMore, c
             <button
               type="button"
               onClick={onClick}
-              className="flex w-full items-center gap-3 rounded-2xl border border-transparent px-3 py-2.5 text-left transition-all hover:bg-gray-50 dark:hover:bg-white/[0.04]"
+              className="group flex w-full items-center gap-3 rounded-2xl border border-transparent px-3 py-2.5 text-left transition-all hover:bg-gray-100 dark:hover:bg-white/[0.06]"
             >
               <Avatar src={avatar} username={title} size="md" />
               <div className="min-w-0 flex-1">
-                <p className="truncate text-[14.5px] font-semibold text-gray-900 dark:text-white">{title}</p>
+                <p className="truncate text-[14.5px] font-medium group-hover:font-semibold text-gray-900 dark:text-white">{title}</p>
                 <div className={`mt-0.5 flex items-center gap-1 text-[12.5px] ${isUnsuccessful ? 'text-red-500' : 'text-gray-500 dark:text-white/50'}`}>
                   <DirIcon size={13} />
                   <span>{statusLabel}</span>

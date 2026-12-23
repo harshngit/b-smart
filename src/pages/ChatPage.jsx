@@ -389,7 +389,7 @@ const TypingIndicator = () => (
   <div className="mb-3 flex items-end gap-2">
     <div className="w-7 h-7 flex-shrink-0" />
     <div
-      className="flex items-center gap-1.5 rounded-2xl rounded-bl-md bg-white dark:bg-[#262626] px-4 py-3 border border-gray-200 dark:border-white/5"
+      className="flex items-center gap-1.5 rounded-2xl rounded-bl-md bg-gray-100 dark:bg-[#262626] px-4 py-3 border border-gray-200 dark:border-white/5"
       style={{ minWidth: '60px' }}
     >
       <span className="typing-dot bg-gray-400 dark:bg-gray-500" style={{ animationDelay: '0ms' }} />
@@ -1314,22 +1314,36 @@ export default function ChatPage() {
     return request;
   }, [conversationType, currentUserId, dispatch, refreshOnlineUsers]);
 
+  // Marks EVERY unseen incoming message as seen (the server tracks this per
+  // message), not just the newest one - otherwise the older ones keep the
+  // conversation "unread" after reopening it.
+  const seenRequestedRef = useRef(new Set());
   const markLatestSeen = useCallback(async (items = messages, conversation = activeConversation) => {
     if (!conversation?._id || !currentUserId) return;
-    const latest = [...items].reverse().find((message) => (
-      !message.isDeleted
-      && String(message?.sender?._id || message?.sender) !== String(currentUserId)
-      && !(message.seenBy || []).some((id) => String(id?._id || id) === String(currentUserId))
+    const me = String(currentUserId);
+    const pending = items.filter((message) => (
+      message?._id
+      && !message.isDeleted
+      && String(message?.sender?._id || message?.sender) !== me
+      && !(message.seenBy || []).some((id) => String(id?._id || id) === me)
+      && !seenRequestedRef.current.has(message._id)
     ));
-    if (!latest?._id) return;
-    try {
-      const updatedMessage = await chatService.markMessageSeen(latest._id);
-      const nextMessages = items.map((message) => (message._id === latest._id ? { ...message, ...updatedMessage } : message));
-      messagesRef.current = nextMessages;
-      dispatch(setMessages(nextMessages));
-    } catch (error) {
-      console.error('Failed to mark seen:', error);
-    }
+    if (!pending.length) return;
+    pending.forEach((message) => seenRequestedRef.current.add(message._id));
+    dispatch(markConversationRead(conversation._id));
+
+    const results = await chatService.markMessagesSeen(pending);
+    results.forEach((reply, id) => { if (reply === null) seenRequestedRef.current.delete(id); });
+    const done = new Set([...results.entries()].filter(([, reply]) => reply !== null).map(([id]) => id));
+    if (!done.size) return;
+    const nextMessages = (messagesRef.current || items).map((message) => {
+      if (!done.has(message._id)) return message;
+      const merged = { ...message, ...(results.get(message._id) || {}) };
+      const seenBy = merged.seenBy || [];
+      return seenBy.some((id) => String(id?._id || id) === me) ? merged : { ...merged, seenBy: [...seenBy, currentUserId] };
+    });
+    messagesRef.current = nextMessages;
+    dispatch(setMessages(nextMessages));
   }, [activeConversation, currentUserId, dispatch, messages]);
 
   const refreshConversationOrdering = useCallback((conversationId, lastMessage, lastMessageAt) => {
@@ -2054,7 +2068,7 @@ export default function ChatPage() {
 
     const bubbleClass = mine
       ? 'bg-[#7C3AED] rounded-[22px] rounded-br-md shadow-sm'
-      : 'bg-white dark:bg-[#262626] rounded-[22px] rounded-bl-md border border-gray-200 dark:border-white/5 shadow-sm';
+      : 'bg-gray-100 dark:bg-[#262626] rounded-[22px] rounded-bl-md border border-gray-200 dark:border-white/5 shadow-sm';
     const mediaFrameClass = mine
       ? 'overflow-hidden rounded-[22px] rounded-br-md shadow-sm bg-transparent max-w-[200px] sm:max-w-[230px]'
       : 'overflow-hidden rounded-[22px] rounded-bl-md shadow-sm bg-transparent max-w-[200px] sm:max-w-[230px]';
@@ -2456,7 +2470,7 @@ export default function ChatPage() {
 
   return (
     <div className="h-[100dvh] bg-white dark:bg-black text-gray-900 dark:text-white md:h-screen max-w-[1300px] mx-auto">
-      <div className="flex h-full">
+      <div className="flex h-full md:gap-4 md:p-4">
 
         {/* ═══════════════════════════════════════════════════════════
             SIDEBAR — Mobile: bSmart dark style | Desktop: unchanged
@@ -2467,7 +2481,7 @@ export default function ChatPage() {
           bg-white dark:bg-black text-gray-900 dark:text-white
           md:flex md:w-[40%]
           md:bg-white md:dark:bg-[#0a0a0a]
-          md:border-r md:border-gray-200 md:dark:border-white/10
+          md:rounded-2xl md:border md:border-gray-200 md:dark:border-white/10 md:shadow-[0_2px_8px_rgba(16,24,40,0.08)] md:overflow-hidden
         `}>
 
           {/* ── Mobile top bar: back + username + compose ── */}
@@ -2625,10 +2639,10 @@ export default function ChatPage() {
                   key={tab.key}
                   type="button"
                   onClick={() => switchConversationType(tab.key)}
-                  className={`flex items-center gap-1.5 text-[15px] font-bold transition md:text-[15px] ${
+                  className={`flex items-center gap-1.5 text-[15px] transition md:text-[15px] ${
                     conversationType === tab.key
-                      ? 'text-gray-900 dark:text-white'
-                      : 'text-gray-500 dark:text-white/55 hover:text-gray-900 dark:hover:text-white'
+                      ? 'font-bold text-gray-900 dark:text-white'
+                      : 'font-medium text-gray-500 dark:text-white/55 hover:font-semibold hover:text-gray-900 dark:hover:text-white'
                   }`}
                 >
                   {tab.label}
@@ -2707,10 +2721,10 @@ export default function ChatPage() {
                   <button
                     key={conversation._id}
                     onClick={() => setConversationAsActive(conversation)}
-                    className={`flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition-all
+                    className={`group flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition-all
                       ${active
                         ? 'bg-gray-100 dark:bg-white/5 md:bg-[#F0F2F5] md:shadow-[inset_3px_0_0_#7C3AED] md:border md:border-gray-200 md:dark:bg-[#141414] md:dark:border-white/5'
-                        : 'hover:bg-gray-50 dark:hover:bg-white/[0.04] md:hover:bg-gray-50 border border-transparent'
+                        : 'hover:bg-gray-100 dark:hover:bg-white/[0.04] md:hover:bg-gray-100 border border-transparent'
                       }
                     `}
                   >
@@ -2744,7 +2758,7 @@ export default function ChatPage() {
                     <div className="min-w-0 flex-1">
                       <div className="flex items-start justify-between gap-3">
                         <p className={`min-w-0 truncate text-[14.5px] leading-snug
-                          ${unread > 0 ? 'font-bold text-gray-900 dark:text-white' : 'font-semibold text-gray-700 dark:text-white/90'}`}>
+                          ${unread > 0 || active ? 'font-bold text-gray-900 dark:text-white' : 'font-medium text-gray-700 dark:text-white/90 group-hover:font-semibold group-hover:text-gray-900 dark:group-hover:text-white'}`}>
                           {title}
                         </p>
                         <span className="shrink-0 pt-0.5 text-[12px] text-gray-400 dark:text-white/40">
@@ -2818,7 +2832,7 @@ export default function ChatPage() {
         {/* ═══════════════════════════════════════════════════════════
             CHAT SECTION — unchanged, same as original
             ═══════════════════════════════════════════════════════════ */}
-        <section className={`${!activeId && !isRequestsView && !isCallsView ? 'hidden' : 'flex'} min-w-0 flex-1 flex-col bg-[#F0F2F5] dark:bg-black overflow-hidden relative md:flex`}>
+        <section className={`${!activeId && !isRequestsView && !isCallsView ? 'hidden' : 'flex'} min-w-0 flex-1 flex-col bg-white dark:bg-black overflow-hidden relative md:flex md:rounded-2xl md:border md:border-gray-200 md:dark:border-white/10 md:shadow-[0_2px_8px_rgba(16,24,40,0.08)]`}>
           {!activeConversation ? (
             <div className="flex flex-1 flex-col items-center justify-center px-6 text-center animate-in fade-in duration-500">
               <div className="flex h-24 w-24 items-center justify-center rounded-full border-2 border-gray-100 bg-gray-50/50 shadow-sm dark:border-white/10 dark:bg-[#0a0a0a]">
@@ -3040,7 +3054,7 @@ export default function ChatPage() {
                       if (item.type === 'separator') {
                         return (
                           <div key={item.id} className="my-6 flex justify-center">
-                            <span className="rounded-full bg-white dark:bg-[#111111] border border-gray-200 dark:border-white/5 px-4 py-1 text-[10px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest">
+                            <span className="rounded-full bg-gray-100 dark:bg-[#111111] border border-gray-200 dark:border-white/5 px-4 py-1 text-[10px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest">
                               {item.label}
                             </span>
                           </div>

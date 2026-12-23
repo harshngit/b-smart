@@ -10,14 +10,14 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['Montserrat', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        sans: ['-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'Helvetica Neue', 'Arial', 'ui-sans-serif', 'system-ui', 'sans-serif'],
       },
       colors: {
         'insta-pink': '#d62976',
         'insta-orange': '#fa7e1e',
         'insta-purple': '#962fbf',
         'insta-yellow': '#feda75',
-        page: '#E9EBEE', // app background behind the white content boxes
+        page: '#F9FAFB', // app background behind the white content boxes
       },
       backgroundImage: {
         'insta-gradient': 'linear-gradient(45deg, #f09433 0%, #e6683c 25%, #dc2743 50%, #cc2366 75%, #bc1888 100%)',

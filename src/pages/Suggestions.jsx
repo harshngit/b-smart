@@ -197,7 +197,7 @@ const Suggestions = () => {
                 <div
                   key={userId || i}
                   onClick={() => navigate(getProfilePath(u))}
-                  className="flex items-center gap-3 p-4 hover:bg-gray-50 dark:hover:bg-white/[0.02] transition-colors cursor-pointer"
+                  className="row-hover flex items-center gap-3 p-4 cursor-pointer"
                 >
                   <div className="w-12 h-12 rounded-full overflow-hidden bg-gradient-to-br from-pink-400 to-purple-500 flex items-center justify-center shrink-0">
                     {avatar ? (
@@ -207,7 +207,7 @@ const Suggestions = () => {
                     )}
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className="text-sm font-bold text-gray-900 dark:text-white truncate">{username}</p>
+                    <p className="row-title text-sm text-gray-900 dark:text-white truncate">{username}</p>
                     <p className="text-sm text-gray-500 dark:text-gray-400 truncate">{fullName}</p>
                     <p className="text-xs text-gray-400 truncate mt-0.5">{reason}</p>
                   </div>

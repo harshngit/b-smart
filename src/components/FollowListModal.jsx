@@ -294,12 +294,12 @@ export default function FollowListModal({ isOpen, onClose, userId, isOwnProfile,
                 const showFollowBadge = tab === 'followers' && !isFollowingUser && targetUserId !== currentUserId;
 
                 return (
-                  <div key={targetUserId} className="flex items-center gap-3 rounded-2xl px-3 py-3 transition hover:bg-gray-50 dark:hover:bg-zinc-800/80">
+                  <div key={targetUserId} className="group flex items-center gap-3 rounded-2xl px-3 py-3 transition hover:bg-gray-100 dark:hover:bg-zinc-800/80">
                     <button type="button" onClick={() => openProfile(user)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
                       <Avatar user={user} />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2">
-                          <p className="truncate text-sm font-semibold text-gray-900 dark:text-white">{getUserName(user)}</p>
+                          <p className="truncate text-sm font-medium group-hover:font-semibold text-gray-900 dark:text-white">{getUserName(user)}</p>
                           {showFollowBadge ? (
                             <span className="rounded-full bg-blue-500/15 px-2 py-0.5 text-[11px] font-semibold text-blue-500 dark:text-blue-400">Follow</span>
                           ) : null}

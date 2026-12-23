@@ -82,6 +82,23 @@ export const markMessageSeen = async (messageId) => {
   return response.data;
 };
 
+// Tells the server every one of these messages was seen (it only accepts one
+// message per request). Resolves to a Map: message id -> server reply, or null
+// if that request failed.
+export const markMessagesSeen = async (messages = []) => {
+  const results = new Map();
+  for (let i = 0; i < messages.length; i += 5) {
+    await Promise.all(messages.slice(i, i + 5).map(async (message) => {
+      try {
+        results.set(message._id, (await markMessageSeen(message._id)) || {});
+      } catch {
+        results.set(message._id, null);
+      }
+    }));
+  }
+  return results;
+};
+
 export const addMessageReaction = async (messageId, emoji) => {
   const response = await api.post(`/chat/messages/${messageId}/reaction`, { emoji });
   return response.data;

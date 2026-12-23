@@ -65,13 +65,13 @@ const MessagesPanel = ({ currentUserId }) => {
                 key={conversation._id}
                 type="button"
                 onClick={() => dispatch(openPopup(conversation))}
-                className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-gray-50 dark:hover:bg-white/5 text-left"
+                className="row-hover w-full flex items-center gap-3 px-4 py-2.5 text-left"
               >
                 <div className="w-11 h-11 rounded-full bg-gray-200 dark:bg-gray-700 overflow-hidden flex items-center justify-center text-sm font-bold text-gray-500 shrink-0">
                   {avatar ? <img src={avatar} alt={label} className="w-full h-full object-cover" /> : label[0]?.toUpperCase()}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className={`text-sm truncate ${unread > 0 ? 'font-bold text-gray-900 dark:text-white' : 'font-medium text-gray-800 dark:text-gray-200'}`}>{label}</p>
+                  <p className={`text-sm truncate ${unread > 0 ? 'font-bold text-gray-900 dark:text-white' : 'row-title text-gray-800 dark:text-gray-200'}`}>{label}</p>
                   <p className={`text-xs truncate ${unread > 0 ? 'text-gray-700 dark:text-gray-300 font-semibold' : 'text-gray-400'}`}>{lastMessagePreview(conversation)}</p>
                 </div>
                 <div className="flex flex-col items-end gap-1 shrink-0">

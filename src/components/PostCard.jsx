@@ -463,7 +463,7 @@ const MediaRenderer = ({ mediaItems, isAdType, peopleTags = [], maxHeight = 560 
   );
 
   return (
-    <div ref={containerRef} className="w-full bg-black overflow-hidden relative group">
+    <div ref={containerRef} className="w-full bg-black overflow-hidden relative group md:rounded-xl">
       {isVideo ? (
         <div className="relative w-full" style={{ minHeight: 280 }}>
           {/* Thumbnail — visible until video is actually playing */}
@@ -537,11 +537,19 @@ const MediaRenderer = ({ mediaItems, isAdType, peopleTags = [], maxHeight = 560 
           <PeopleTagsOverlay tags={peopleTags} />
         </div>
       ) : (
-        <div className="relative w-full">
+        <div className="relative w-full overflow-hidden">
+          {/* soft blurred copy of the photo fills the empty bars instead of flat black */}
+          <img
+            src={mediaSrc || fixUrl(currentItem.image)}
+            alt=""
+            aria-hidden="true"
+            loading="lazy"
+            className="absolute inset-0 w-full h-full object-cover scale-125 blur-2xl opacity-60 pointer-events-none"
+          />
           <img
             src={mediaSrc || fixUrl(currentItem.image)}
             alt="Post"
-            className="w-full object-contain"
+            className="relative w-full object-contain"
             style={{ maxHeight: mediaMaxHeightCss, ...(currentItem.image_editing?.filter?.css ? { filter: currentItem.image_editing.filter.css } : {}) }}
           />
           <PeopleTagsOverlay tags={peopleTags} />
@@ -1095,7 +1103,7 @@ const PostCard = ({ post, onCommentClick, onDelete, mediaMaxHeight }) => {
   }
 
   return (
-    <div className="relative overflow-hidden bg-white dark:bg-[#121212] mb-4 border-b border-gray-200 dark:border-gray-800 pb-4 md:rounded-lg md:border max-w-[650px] mx-auto">
+    <div className="relative overflow-hidden bg-white dark:bg-[#121212] mb-4 border-b border-gray-200 dark:border-gray-800 pb-4 md:rounded-2xl md:border md:border-gray-200 md:dark:border-gray-800 md:shadow-[0_2px_8px_rgba(16,24,40,0.08)] md:hover:shadow-[0_6px_18px_rgba(16,24,40,0.12)] md:transition-shadow md:duration-300 max-w-[650px] mx-auto">
 
       {/* ── Header ────────────────────────────────────────────────────────── */}
       <div className="relative z-10 flex items-center justify-between bg-white dark:bg-[#121212] p-3">
@@ -1206,7 +1214,7 @@ const PostCard = ({ post, onCommentClick, onDelete, mediaMaxHeight }) => {
           contentUrl={reportContentUrl}
         />
       )}
-      <div className="relative">
+      <div className="relative md:px-3">
         {isPinned && (
           <div className="absolute top-1.5 left-1.5 z-10 rounded-full bg-black/60 p-1" title="Pinned">
             <Pin size={12} className="text-white" fill="white" />

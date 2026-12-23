@@ -122,7 +122,7 @@ const NotifRow = ({ notif, onMarkRead, onDelete, onFollowDecision, actionState, 
   return (
     <div
       onClick={handleClick}
-      className={`group flex items-center gap-3 px-4 py-3 cursor-pointer transition-colors active:bg-gray-50 dark:active:bg-white/5 ${!notif.isRead ? "bg-blue-50/40 dark:bg-blue-950/10" : "hover:bg-gray-50 dark:hover:bg-white/[0.02]"}`}
+      className={`group flex items-center gap-3 px-4 py-3 cursor-pointer transition-colors active:bg-gray-50 dark:active:bg-white/5 ${!notif.isRead ? "bg-blue-50/40 dark:bg-blue-950/10" : "hover:bg-gray-100 dark:hover:bg-white/[0.02]"}`}
     >
       {/* Avatar + type badge */}
       <div className="relative shrink-0">
@@ -138,7 +138,7 @@ const NotifRow = ({ notif, onMarkRead, onDelete, onFollowDecision, actionState, 
 
       {/* Content */}
       <div className="flex-1 min-w-0">
-        <p className={`text-sm leading-snug break-words ${!notif.isRead ? "text-gray-900 dark:text-white" : "text-gray-700 dark:text-gray-300"}`}>
+        <p className={`text-sm leading-snug break-words group-hover:font-semibold ${!notif.isRead ? "text-gray-900 dark:text-white" : "text-gray-700 dark:text-gray-300"}`}>
           {notif.message}
           <span className="text-gray-400 dark:text-gray-500 text-xs font-normal ml-1.5">{timeAgo(notif.createdAt)}</span>
         </p>

@@ -17,6 +17,7 @@ import { initChatSocket, removeChatSocketCallbacks } from '../socket/chatSocket'
 import { getConversations as getChatConversations } from '../services/chatService';
 import { acceptFollowRequest, declineFollowRequest } from '../services/followService';
 import { store } from '../store/store';
+import { adjustUnread } from '../store/chatReadState';
 import PostDetailModal from './PostDetailModal';
 
 const BASE_URL = 'https://bsmart-backend-dev.bsmart.workers.dev';
@@ -267,7 +268,7 @@ const Sidebar = ({ onOpenCreateModal }) => {
       dispatch(setConversations(list));
       return;
     }
-    list.forEach((c) => dispatch(setUnreadCount({ conversationId: c._id, count: Number(c.unreadCount || 0) })));
+    list.forEach((c) => dispatch(setUnreadCount({ conversationId: c._id, count: adjustUnread(c._id, c.unreadCount) })));
   }, [dispatch]);
 
   const syncChatConversations = useCallback(async () => {
@@ -578,7 +579,7 @@ const Sidebar = ({ onOpenCreateModal }) => {
                 <div key={item.label} className="relative" ref={sidebarSearchRef} data-tour={item.tourId}>
                   <button
                     onClick={openSidebarSearch}
-                    className={`group w-full flex items-center gap-4 p-3 rounded-xl transition-all duration-200 ${showSearch ? 'bg-gradient-to-r from-insta-purple via-insta-pink to-insta-orange text-white shadow-md' : 'hover:bg-gray-50 dark:hover:bg-gray-900 text-gray-900 dark:text-white'}`}
+                    className={`group w-full flex items-center gap-4 p-3 rounded-xl transition-all duration-200 ${showSearch ? 'bg-gradient-to-r from-insta-purple via-insta-pink to-insta-orange text-white shadow-md' : 'hover:bg-gray-100 dark:hover:bg-gray-900 text-gray-900 dark:text-white'}`}
                   >
                     <div className="min-w-[24px]">
                       <Icon
@@ -587,7 +588,7 @@ const Sidebar = ({ onOpenCreateModal }) => {
                         strokeWidth={showSearch ? 2.5 : 2}
                       />
                     </div>
-                    <span className={`text-base font-medium whitespace-nowrap overflow-hidden transition-all duration-300 ${!showSearch && 'group-hover:text-black dark:group-hover:text-white'} ${isHovered ? 'opacity-100 w-auto' : 'opacity-0 w-0'} ${showSearch ? 'text-white font-bold' : 'dark:text-white'}`}>
+                    <span className={`text-base font-normal group-hover:font-semibold whitespace-nowrap overflow-hidden transition-all duration-300 ${!showSearch && 'group-hover:text-black dark:group-hover:text-white'} ${isHovered ? 'opacity-100 w-auto' : 'opacity-0 w-0'} ${showSearch ? 'text-white font-bold group-hover:font-bold' : 'dark:text-white'}`}>
                       Search
                     </span>
                   </button>
@@ -600,7 +601,7 @@ const Sidebar = ({ onOpenCreateModal }) => {
                 <div key={item.label} className="relative" ref={dropdownRef} data-tour={item.tourId}>
                   <button
                     onClick={(e) => { rememberAnchor(e); item.action(); }}
-                    className={`group w-full flex items-center gap-4 p-3 rounded-lg transition-colors duration-200 ${isActive ? 'bg-gradient-to-r from-insta-purple/10 to-insta-orange/10 dark:from-insta-purple/20 dark:to-insta-orange/20' : 'hover:bg-gray-50 dark:hover:bg-gray-900'}`}
+                    className={`group w-full flex items-center gap-4 p-3 rounded-lg transition-colors duration-200 ${isActive ? 'bg-gradient-to-r from-insta-purple/10 to-insta-orange/10 dark:from-insta-purple/20 dark:to-insta-orange/20' : 'hover:bg-gray-100 dark:hover:bg-gray-900'}`}
                   >
                     <div className="min-w-[24px]">
                       <Icon
@@ -610,7 +611,7 @@ const Sidebar = ({ onOpenCreateModal }) => {
                       />
                     </div>
                     <span
-                      className={`text-base font-medium whitespace-nowrap overflow-hidden transition-all duration-300 group-hover:text-black dark:group-hover:text-white ${isHovered ? 'opacity-100 w-auto' : 'opacity-0 w-0'} ${isActive ? 'text-[#fa3f5e] font-bold' : 'dark:text-white'}`}
+                      className={`text-base font-normal group-hover:font-semibold whitespace-nowrap overflow-hidden transition-all duration-300 group-hover:text-black dark:group-hover:text-white ${isHovered ? 'opacity-100 w-auto' : 'opacity-0 w-0'} ${isActive ? 'text-[#fa3f5e] font-bold group-hover:font-bold' : 'dark:text-white'}`}
                     >
                       {item.label}
                     </span>
@@ -625,25 +626,25 @@ const Sidebar = ({ onOpenCreateModal }) => {
                         <>
                           <button
                             onClick={() => { onOpenCreateModal('post'); setIsCreateDropdownOpen(false); }}
-                            className="w-full text-left px-4 py-3 hover:bg-gray-50 dark:hover:bg-gray-800 flex items-center gap-3 text-sm font-medium text-gray-700 dark:text-gray-200"
+                            className="w-full text-left px-4 py-3 hover:bg-gray-100 dark:hover:bg-gray-800 flex items-center gap-3 text-sm font-medium hover:font-semibold text-gray-700 dark:text-gray-200"
                           >
                             <Image size={18} /> Create Moment
                           </button>
                           <button
                             onClick={() => { onOpenCreateModal('tweet'); setIsCreateDropdownOpen(false); }}
-                            className="w-full text-left px-4 py-3 hover:bg-gray-50 dark:hover:bg-gray-800 flex items-center gap-3 text-sm font-medium text-gray-700 dark:text-gray-200"
+                            className="w-full text-left px-4 py-3 hover:bg-gray-100 dark:hover:bg-gray-800 flex items-center gap-3 text-sm font-medium hover:font-semibold text-gray-700 dark:text-gray-200"
                           >
                             <CloudLightning size={18} /> Create Buzz
                           </button>
                           <button
                             onClick={() => { onOpenCreateModal('reel'); setIsCreateDropdownOpen(false); }}
-                            className="w-full text-left px-4 py-3 hover:bg-gray-50 dark:hover:bg-gray-800 flex items-center gap-3 text-sm font-medium text-gray-700 dark:text-gray-200"
+                            className="w-full text-left px-4 py-3 hover:bg-gray-100 dark:hover:bg-gray-800 flex items-center gap-3 text-sm font-medium hover:font-semibold text-gray-700 dark:text-gray-200"
                           >
                             <Video size={18} /> Upload bSpark
                           </button>
                           <button
                             onClick={() => { onOpenCreateModal('promote'); setIsCreateDropdownOpen(false); }}
-                            className="w-full text-left px-4 py-3 hover:bg-gray-50 dark:hover:bg-gray-800 flex items-center gap-3 text-sm font-medium text-gray-700 dark:text-gray-200"
+                            className="w-full text-left px-4 py-3 hover:bg-gray-100 dark:hover:bg-gray-800 flex items-center gap-3 text-sm font-medium hover:font-semibold text-gray-700 dark:text-gray-200"
                           >
                             <Rocket size={18} className="text-green-500" />
                             <span>Create Campaign</span>
@@ -658,7 +659,7 @@ const Sidebar = ({ onOpenCreateModal }) => {
                             else { onOpenCreateModal('ad'); }
                             setIsCreateDropdownOpen(false);
                           }}
-                          className="w-full text-left px-4 py-3 hover:bg-gray-50 dark:hover:bg-gray-800 flex items-center gap-3 text-sm font-medium text-gray-700 dark:text-gray-200"
+                          className="w-full text-left px-4 py-3 hover:bg-gray-100 dark:hover:bg-gray-800 flex items-center gap-3 text-sm font-medium hover:font-semibold text-gray-700 dark:text-gray-200"
                         >
                           <Megaphone size={18} /> Upload Ad
                         </button>
@@ -674,7 +675,7 @@ const Sidebar = ({ onOpenCreateModal }) => {
                 key={item.label}
                 to={item.path}
                 data-tour={item.tourId}
-                className={`group flex items-center gap-4 p-3 rounded-xl transition-all duration-200 ${isActive ? 'bg-gradient-to-r from-insta-purple via-insta-pink to-insta-orange text-white shadow-md' : 'hover:bg-gray-50 dark:hover:bg-gray-900 text-gray-900 dark:text-white'}`}
+                className={`group flex items-center gap-4 p-3 rounded-xl transition-all duration-200 ${isActive ? 'bg-gradient-to-r from-insta-purple via-insta-pink to-insta-orange text-white shadow-md' : 'hover:bg-gray-100 dark:hover:bg-gray-900 text-gray-900 dark:text-white'}`}
               >
                 <div className="min-w-[24px] relative">
                   <Icon
@@ -688,7 +689,7 @@ const Sidebar = ({ onOpenCreateModal }) => {
                     </span>
                   )}
                 </div>
-                <span className={`text-base font-medium whitespace-nowrap overflow-hidden transition-all duration-300 ${!isActive && 'group-hover:text-black dark:group-hover:text-white'} ${isHovered ? 'opacity-100 w-auto' : 'opacity-0 w-0'} ${isActive ? 'text-white font-bold' : ''}`}>
+                <span className={`text-base font-normal group-hover:font-semibold whitespace-nowrap overflow-hidden transition-all duration-300 ${!isActive && 'group-hover:text-black dark:group-hover:text-white'} ${isHovered ? 'opacity-100 w-auto' : 'opacity-0 w-0'} ${isActive ? 'text-white font-bold group-hover:font-bold' : ''}`}>
                   {item.label}
                 </span>
               </Link>
@@ -699,7 +700,7 @@ const Sidebar = ({ onOpenCreateModal }) => {
           <div className="relative" ref={notificationsRef} data-tour="nav-notifications">
             <button
               onClick={(e) => { rememberAnchor(e); setShowNotifications(!showNotifications); }}
-              className={`group w-full flex items-center gap-4 p-3 rounded-xl transition-all duration-200 ${showNotifications ? 'bg-gradient-to-r from-insta-purple via-insta-pink to-insta-orange text-white shadow-md' : 'hover:bg-gray-50 dark:hover:bg-gray-900 text-gray-900 dark:text-white'}`}
+              className={`group w-full flex items-center gap-4 p-3 rounded-xl transition-all duration-200 ${showNotifications ? 'bg-gradient-to-r from-insta-purple via-insta-pink to-insta-orange text-white shadow-md' : 'hover:bg-gray-100 dark:hover:bg-gray-900 text-gray-900 dark:text-white'}`}
             >
               <div className="min-w-[24px] relative">
                 <Bell size={24} className={`${showNotifications ? 'text-white' : 'text-gray-900 dark:text-white'} transition-transform duration-150 group-hover:scale-110 ${!showNotifications && 'group-hover:text-black dark:group-hover:text-white'}`} strokeWidth={showNotifications ? 2.5 : 2} />
@@ -709,7 +710,7 @@ const Sidebar = ({ onOpenCreateModal }) => {
                   </span>
                 )}
               </div>
-              <span className={`text-base font-medium whitespace-nowrap overflow-hidden transition-all duration-300 ${!showNotifications && 'group-hover:text-black dark:group-hover:text-white'} ${isHovered ? 'opacity-100 w-auto' : 'opacity-0 w-0'} ${showNotifications ? 'text-white font-bold' : ''}`}>
+              <span className={`text-base font-normal group-hover:font-semibold whitespace-nowrap overflow-hidden transition-all duration-300 ${!showNotifications && 'group-hover:text-black dark:group-hover:text-white'} ${isHovered ? 'opacity-100 w-auto' : 'opacity-0 w-0'} ${showNotifications ? 'text-white font-bold group-hover:font-bold' : ''}`}>
                 Notifications
               </span>
             </button>
@@ -746,7 +747,7 @@ const Sidebar = ({ onOpenCreateModal }) => {
                       notifications.map(n => (
                         <div key={n._id}
                           onClick={() => { markRead(n._id); setShowNotifications(false); if (n.link) navigate(n.link); }}
-                          className={`group px-4 py-3 hover:bg-gray-50 dark:hover:bg-gray-800 flex gap-3 items-start cursor-pointer transition-colors relative ${!n.isRead ? 'bg-blue-50/50 dark:bg-blue-900/10' : ''}`}
+                          className={`group px-4 py-3 hover:bg-gray-100 dark:hover:bg-gray-800 flex gap-3 items-start cursor-pointer transition-colors relative ${!n.isRead ? 'bg-blue-50/50 dark:bg-blue-900/10' : ''}`}
                         >
                           {!n.isRead && <div className="absolute left-1.5 top-1/2 -translate-y-1/2 w-1.5 h-1.5 rounded-full bg-blue-500 flex-shrink-0" />}
                           <div className="relative flex-shrink-0">
@@ -756,7 +757,7 @@ const Sidebar = ({ onOpenCreateModal }) => {
                             <div className={`absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full ${notifTypeBg(n.type)} flex items-center justify-center ring-1 ring-white dark:ring-[#262626]`}>{notifTypeIcon(n.type)}</div>
                           </div>
                           <div className="flex-1 min-w-0">
-                            <p className={`text-xs leading-snug ${!n.isRead ? 'font-semibold text-gray-900 dark:text-white' : 'text-gray-600 dark:text-gray-300'}`}>{n.message}</p>
+                            <p className={`text-xs leading-snug ${!n.isRead ? 'font-semibold text-gray-900 dark:text-white' : 'text-gray-600 dark:text-gray-300 group-hover:font-semibold group-hover:text-gray-900'}`}>{n.message}</p>
                             <p className="text-[10px] text-gray-400 dark:text-gray-500 mt-0.5">{timeAgo(n.createdAt)}</p>
                             {n.type === 'follow_request' && (
                               <div className="mt-2 flex items-center gap-1.5">
@@ -772,7 +773,7 @@ const Sidebar = ({ onOpenCreateModal }) => {
                                   type="button"
                                   disabled={Boolean(followRequestActionLoading[n._id])}
                                   onClick={(e) => handleFollowRequestAction(n, 'decline', e)}
-                                  className="rounded-md border border-gray-300 bg-white px-2 py-1 text-[10px] font-bold text-gray-700 transition hover:bg-gray-50 disabled:opacity-60 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 dark:hover:bg-gray-800"
+                                  className="rounded-md border border-gray-300 bg-white px-2 py-1 text-[10px] font-bold text-gray-700 transition hover:bg-gray-100 disabled:opacity-60 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 dark:hover:bg-gray-800"
                                 >
                                   {followRequestActionLoading[n._id] === 'decline' ? 'Declining...' : 'Decline'}
                                 </button>
@@ -803,7 +804,7 @@ const Sidebar = ({ onOpenCreateModal }) => {
             <Link
               to={profileNavItem.path}
               data-tour="nav-profile"
-              className={`group flex items-center gap-4 p-3 rounded-xl transition-all duration-200 ${location.pathname.startsWith(profileNavItem.path) ? 'bg-gradient-to-r from-insta-purple via-insta-pink to-insta-orange text-white shadow-md' : 'hover:bg-gray-50 dark:hover:bg-gray-900 text-gray-900 dark:text-white'}`}
+              className={`group flex items-center gap-4 p-3 rounded-xl transition-all duration-200 ${location.pathname.startsWith(profileNavItem.path) ? 'bg-gradient-to-r from-insta-purple via-insta-pink to-insta-orange text-white shadow-md' : 'hover:bg-gray-100 dark:hover:bg-gray-900 text-gray-900 dark:text-white'}`}
             >
               <div className="min-w-[24px] relative">
                 <User
@@ -812,7 +813,7 @@ const Sidebar = ({ onOpenCreateModal }) => {
                   strokeWidth={location.pathname.startsWith(profileNavItem.path) ? 2.5 : 2}
                 />
               </div>
-              <span className={`text-base font-medium whitespace-nowrap overflow-hidden transition-all duration-300 ${!location.pathname.startsWith(profileNavItem.path) && 'group-hover:text-black dark:group-hover:text-white'} ${isHovered ? 'opacity-100 w-auto' : 'opacity-0 w-0'} ${location.pathname.startsWith(profileNavItem.path) ? 'text-white font-bold' : ''}`}>
+              <span className={`text-base font-normal group-hover:font-semibold whitespace-nowrap overflow-hidden transition-all duration-300 ${!location.pathname.startsWith(profileNavItem.path) && 'group-hover:text-black dark:group-hover:text-white'} ${isHovered ? 'opacity-100 w-auto' : 'opacity-0 w-0'} ${location.pathname.startsWith(profileNavItem.path) ? 'text-white font-bold group-hover:font-bold' : ''}`}>
                 {profileNavItem.label}
               </span>
             </Link>
@@ -839,14 +840,14 @@ const Sidebar = ({ onOpenCreateModal }) => {
                 )}
                 <button
                   onClick={() => dispatch(toggleTheme())}
-                  className="w-full text-left px-4 py-3 hover:bg-gray-50 dark:hover:bg-gray-800 flex items-center justify-between text-sm font-medium text-gray-700 dark:text-gray-200 transition-colors"
+                  className="w-full text-left px-4 py-3 hover:bg-gray-100 dark:hover:bg-gray-800 flex items-center justify-between text-sm font-medium hover:font-semibold text-gray-700 dark:text-gray-200 transition-colors"
                 >
                   <div className="flex items-center gap-3">{mode === 'dark' ? <Moon size={18} /> : <Sun size={18} />} Switch Appearance</div>
                   {mode === 'dark' && <div className="w-2 h-2 rounded-full bg-blue-500"></div>}
                 </button>
                 {!isVendor && (
                   <>
-                    <Link to="/settings" className="w-full text-left px-4 py-3 hover:bg-gray-50 dark:hover:bg-gray-800 flex items-center gap-3 text-sm font-medium text-gray-700 dark:text-gray-200" onClick={() => setIsMoreDropdownOpen(false)}>
+                    <Link to="/settings" className="w-full text-left px-4 py-3 hover:bg-gray-100 dark:hover:bg-gray-800 flex items-center gap-3 text-sm font-medium hover:font-semibold text-gray-700 dark:text-gray-200" onClick={() => setIsMoreDropdownOpen(false)}>
                       <Settings size={18} /> Settings
                     </Link>
                     <div className="border-t border-gray-100 dark:border-gray-800 my-1" />
@@ -862,10 +863,10 @@ const Sidebar = ({ onOpenCreateModal }) => {
             )}
             <button
               onClick={(e) => { rememberAnchor(e); setIsMoreDropdownOpen(!isMoreDropdownOpen); }}
-              className="w-full group flex items-center gap-4 p-3 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-900 transition-colors"
+              className="w-full group flex items-center gap-4 p-3 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-900 transition-colors"
             >
               <div className="min-w-[24px]"><Menu size={24} className="text-gray-900 dark:text-white transition-transform duration-150 group-hover:scale-110 group-hover:text-black dark:group-hover:text-white" /></div>
-              <span className={`text-base font-medium whitespace-nowrap overflow-hidden transition-all duration-300 group-hover:text-black dark:group-hover:text-white ${isHovered ? 'opacity-100 w-auto' : 'opacity-0 w-0'} dark:text-white`}>More</span>
+              <span className={`text-base font-normal group-hover:font-semibold whitespace-nowrap overflow-hidden transition-all duration-300 group-hover:text-black dark:group-hover:text-white ${isHovered ? 'opacity-100 w-auto' : 'opacity-0 w-0'} dark:text-white`}>More</span>
             </button>
           </div>
         </div>
@@ -910,7 +911,7 @@ const Sidebar = ({ onOpenCreateModal }) => {
                 ) : sidebarSearchQuery ? (
                   <button
                     onClick={() => { setSidebarSearchQuery(''); setSidebarSearchResults({ users: [], posts: [], reels: [] }); setSearchActiveTab('all'); sidebarSearchInputRef.current?.focus(); }}
-                    className="w-5 h-5 rounded-full bg-gray-400 dark:bg-gray-600 flex items-center justify-center shrink-0 hover:bg-gray-500 transition-colors"
+                    className="w-5 h-5 rounded-full bg-gray-400 dark:bg-gray-600 flex items-center justify-center shrink-0 hover:bg-gray-1000 transition-colors"
                   >
                     <X size={10} color="white" strokeWidth={3} />
                   </button>
@@ -959,11 +960,11 @@ const Sidebar = ({ onOpenCreateModal }) => {
                         if (!label) return null;
                         return (
                           <div key={hId || label} onClick={() => handleHistoryClick(item)}
-                            className="flex items-center gap-3 px-6 py-3 hover:bg-gray-50 dark:hover:bg-white/5 transition-colors cursor-pointer">
+                            className="group flex items-center gap-3 px-6 py-3 hover:bg-gray-100 dark:hover:bg-white/5 transition-colors cursor-pointer">
                             <div className="w-9 h-9 rounded-full bg-gray-100 dark:bg-gray-800 flex items-center justify-center shrink-0">
                               <Clock size={15} className="text-gray-400" />
                             </div>
-                            <span className="flex-1 text-sm text-gray-900 dark:text-white">{label}</span>
+                            <span className="flex-1 text-sm text-gray-900 dark:text-white group-hover:font-semibold">{label}</span>
                             {hId && (
                               <button onClick={(e) => deleteHistoryItem(hId, e)}
                                 className="p-1.5 text-gray-400 hover:text-gray-700 dark:hover:text-white rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
@@ -1008,7 +1009,7 @@ const Sidebar = ({ onOpenCreateModal }) => {
                         navigate(profilePath); 
                         closeSidebarSearch(); 
                       }}
-                      className="w-full flex items-center gap-3 px-6 py-3 hover:bg-gray-50 dark:hover:bg-white/5 transition-colors text-left"
+                      className="group w-full flex items-center gap-3 px-6 py-3 hover:bg-gray-100 dark:hover:bg-white/5 transition-colors text-left"
                     >
                       <div className="w-11 h-11 rounded-full overflow-hidden bg-gray-100 dark:bg-gray-800 shrink-0 flex items-center justify-center">
                         {u.avatar_url || u.profile_picture
@@ -1017,7 +1018,7 @@ const Sidebar = ({ onOpenCreateModal }) => {
                         }
                       </div>
                       <div className="min-w-0 flex-1">
-                        <p className="text-sm font-semibold text-gray-900 dark:text-white truncate">{u.full_name || u.name || u.username}</p>
+                        <p className="text-sm font-medium group-hover:font-semibold text-gray-900 dark:text-white truncate">{u.full_name || u.name || u.username}</p>
                         {u.username && <p className="text-xs text-gray-500 dark:text-gray-400 truncate">@{u.username}</p>}
                         {u.followers_count !== undefined && (
                           <p className="text-[10px] text-gray-400 dark:text-gray-500">{u.followers_count} followers</p>
@@ -1063,7 +1064,7 @@ const Sidebar = ({ onOpenCreateModal }) => {
                   <button
                     onClick={handleSidebarLoadMore}
                     disabled={sidebarLoadingMore}
-                    className="w-full py-2.5 rounded-2xl border border-gray-200 dark:border-gray-800 text-sm font-semibold text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-900 transition-colors flex items-center justify-center gap-2 disabled:opacity-60"
+                    className="w-full py-2.5 rounded-2xl border border-gray-200 dark:border-gray-800 text-sm font-semibold text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-900 transition-colors flex items-center justify-center gap-2 disabled:opacity-60"
                   >
                     {sidebarLoadingMore
                       ? <><Loader2 size={13} className="animate-spin" /> Loading more…</>

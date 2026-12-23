@@ -404,7 +404,7 @@ const PromoteCard = ({ item, onOpenDetail }) => {
   };
 
   return (
-    <div className="relative bg-white dark:bg-[#121212] mb-4 border-b border-gray-200 dark:border-gray-800 pb-4 md:rounded-lg md:border max-w-[650px] mx-auto">
+    <div className="relative bg-white dark:bg-[#121212] mb-4 border-b border-gray-200 dark:border-gray-800 pb-4 md:rounded-2xl md:border md:border-gray-200 md:dark:border-gray-800 md:shadow-[0_2px_8px_rgba(16,24,40,0.08)] md:hover:shadow-[0_6px_18px_rgba(16,24,40,0.12)] md:transition-shadow md:duration-300 max-w-[650px] mx-auto">
 
       {/* ── Header — same as PostCard ── */}
       <div className="relative z-10 flex items-center justify-between bg-white dark:bg-[#121212] p-3">

@@ -1,4 +1,5 @@
 import { createSlice } from '@reduxjs/toolkit';
+import { adjustUnread, rememberRead } from './chatReadState';
 
 const initialState = {
   conversations: [],
@@ -17,7 +18,10 @@ const chatSlice = createSlice({
   initialState,
   reducers: {
     setConversations: (state, action) => {
-      state.conversations = Array.isArray(action.payload) ? action.payload : [];
+      state.conversations = (Array.isArray(action.payload) ? action.payload : []).map((conversation) => ({
+        ...conversation,
+        unreadCount: adjustUnread(conversation._id, conversation.unreadCount),
+      }));
       const listCounts = state.conversations.reduce((acc, conversation) => {
         acc[conversation._id] = Number(conversation.unreadCount || 0);
         return acc;
@@ -89,6 +93,7 @@ const chatSlice = createSlice({
     markConversationRead: (state, action) => {
       const conversationId = action.payload;
       if (!conversationId) return;
+      rememberRead(conversationId, state.unreadCounts[conversationId]);
       state.unreadCounts[conversationId] = 0;
       state.conversations = state.conversations.map((conversation) =>
         conversation._id === conversationId

@@ -275,11 +275,11 @@ const LocationSelector = ({
                   <button
                     key={place.place_id}
                     onClick={() => pickResult(place)}
-                    className="w-full flex items-start gap-3 px-4 py-2.5 hover:bg-gray-50 dark:hover:bg-white/5 transition-colors text-left"
+                    className="group w-full flex items-start gap-3 px-4 py-2.5 hover:bg-gray-100 dark:hover:bg-white/5 transition-colors text-left"
                   >
                     <MapPin size={13} className="text-gray-400 shrink-0 mt-0.5" />
                     <div className="min-w-0">
-                      <p className="text-sm font-semibold text-gray-900 dark:text-white truncate">{name}</p>
+                      <p className="text-sm font-medium group-hover:font-semibold text-gray-900 dark:text-white truncate">{name}</p>
                       {detail && <p className="text-[11px] text-gray-400 truncate mt-0.5">{detail}</p>}
                     </div>
                   </button>

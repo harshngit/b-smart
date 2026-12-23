@@ -5,6 +5,7 @@ import EmojiPicker from 'emoji-picker-react';
 import { Phone, Video, Minus, X, Maximize2, Smile, Image as ImageIcon, Send } from 'lucide-react';
 import * as chatService from '../../services/chatService';
 import { emitSendMessage, emitTyping, emitStopTyping, emitMessageReactionUpdate, joinRoom, leaveRoom } from '../../socket/chatSocket';
+import { markConversationRead } from '../../store/chatSlice';
 import { closePopup, toggleMinimizePopup, setPopupMessages, appendPopupMessage, updatePopupMessage, setPopupLoading } from '../../store/chatPopupsSlice';
 import { callOverlayRef } from '../../utils/callRefs';
 import PopupMessageBubble from './PopupMessageBubble';
@@ -36,6 +37,7 @@ const ChatPopupWindow = ({ popup }) => {
 
   useEffect(() => {
     joinRoom(conversationId);
+    dispatch(markConversationRead(conversationId));
     dispatch(setPopupLoading({ conversationId, isLoading: true }));
     chatService.getMessages(conversationId, 1, 20)
       .then((data) => {
@@ -52,6 +54,27 @@ const ChatPopupWindow = ({ popup }) => {
     return () => leaveRoom(conversationId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [conversationId]);
+
+  // Opening the popup reads the conversation: tell the server about every
+  // unseen incoming message (loaded now or arriving while it is open).
+  const seenRequestedRef = useRef(new Set());
+  useEffect(() => {
+    if (minimized || !currentUserId || !messages?.length) return;
+    const me = String(currentUserId);
+    const pending = messages.filter((message) => (
+      message?._id
+      && !message.isDeleted
+      && String(message?.sender?._id || message?.sender) !== me
+      && !(message.seenBy || []).some((id) => String(id?._id || id) === me)
+      && !seenRequestedRef.current.has(message._id)
+    ));
+    if (!pending.length) return;
+    pending.forEach((message) => seenRequestedRef.current.add(message._id));
+    dispatch(markConversationRead(conversationId));
+    chatService.markMessagesSeen(pending).then((results) => {
+      results.forEach((reply, id) => { if (reply === null) seenRequestedRef.current.delete(id); });
+    });
+  }, [messages, minimized, currentUserId, conversationId, dispatch]);
 
   useEffect(() => {
     if (!minimized) bottomRef.current?.scrollIntoView({ block: 'end' });
